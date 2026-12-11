@@ -55,6 +55,27 @@ Follow "Deploy the backend" below, then put `https://YOUR-APP.onrender.com` in t
 2. The **last 30–40 lines** of the error, or the EAS build page link (Build details → logs).
 3. Your PC's OS (Windows or Mac).
 
+### If the app closes or shows an error on the phone
+The app has three safety nets:
+- **"Ovalo hit an error" dialog or "Something went wrong" screen**: a JavaScript error was caught,
+  and the app stays open. Screenshot the message and send it.
+- **"3D view is off" on the Ground tab**: the 3D view (OpenGL) closed the app last time, so it starts
+  without it. Everything else works. Tap "Try 3D again" to retry.
+- **Yellow note on the login screen** ("Ovalo closed while starting last time"): a native crash during startup.
+
+If it still closes with **no message at all**, it's a native crash. Get the Android log (one time setup, 5 min):
+1. Download **Android SDK Platform-Tools** for Windows (developer.android.com/tools/releases/platform-tools)
+   and unzip it, e.g. to `C:\platform-tools`.
+2. On the phone: Settings → About phone → tap **Build number** 7 times → Developer options → turn on **USB debugging**.
+3. Connect the phone by USB, allow the prompt, then in PowerShell:
+   ```
+   cd C:\platform-tools
+   .\adb logcat -c
+   .\adb logcat *:E > ovalo-crash.txt
+   ```
+4. Open Ovalo until it closes, wait 5 s, press `Ctrl + C`, and send `ovalo-crash.txt`
+   (or the lines mentioning `FATAL`, `AndroidRuntime`, `ReactNativeJS` or `com.rickypanu.ovalo`).
+
 ### Enable Google sign-in (later)
 1. `cd mobile && npm install @react-native-google-signin/google-signin`
 2. Replace `src/lib/googleAuth.ts` with the contents of `docs/googleAuth.full.ts.txt`.

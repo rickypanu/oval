@@ -20,12 +20,12 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash"   # any model from GET /v1beta/models that supports generateContent
     expo_access_token: str = ""         # optional: only if "enhanced push security" is on in Expo
     push_enabled: bool = True
-    redis_url: str = ""
+    redis_url: str = ""                 # set (e.g. Upstash rediss://...) to run several workers
     # Satellite ground texture: any XYZ tile URL you're allowed to use, e.g. a MapTiler/Mapbox satellite
     # template with your key. Empty = plain grass in the app.
     satellite_tile_url: str = ""
     satellite_attribution: str = ""
-    satellite_zoom: int = 18                 # set (e.g. Upstash rediss://...) to run several workers
+    satellite_zoom: int = 18            # 18 = about 0.5 m per pixel
 
 
 @lru_cache
