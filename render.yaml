@@ -1,0 +1,26 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo. Render reads this file from the repo root.
+services:
+  - type: web
+    name: ovalo-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # ONE worker: live state lives in memory (set REDIS_URL before using more workers)
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: MONGO_URI            # MongoDB Atlas connection string (needed on Render, see README)
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: DEV_AUTH
+        value: "true"
+      - key: PUSH_ENABLED
+        value: "true"
+      # Optional, add later under the service's Environment tab:
+      # GEMINI_API_KEY, GOOGLE_CLIENT_IDS, SATELLITE_TILE_URL, SATELLITE_ATTRIBUTION, REDIS_URL
