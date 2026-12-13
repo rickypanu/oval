@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     db_name: str = "ovalo"
     jwt_secret: str = "dev-only-secret-change-me-in-production-0001"
     jwt_days: int = 30
-    dev_auth: bool = True               # allow name-only login; turn OFF in production
+    dev_auth: bool = True               # name-only test login for laptop testing; set DEV_AUTH=false on Render
     google_client_ids: str = ""         # comma-separated OAuth client IDs (Android + web)
     admin_key: str = "change-me-admin"  # protects ground calibration
     broadcast_hz: float = 1.0
@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     redis_url: str = ""                 # set (e.g. Upstash rediss://...) to run several workers
     # Satellite ground texture: any XYZ tile URL you're allowed to use, e.g. a MapTiler/Mapbox satellite
     # template with your key. Empty = plain grass in the app.
+    # Ground used until an admin saves one: "pu" = the PU ground traced in Google Earth (app/geo/data/pu_ground.kmz),
+    # "standard" = a plain 400 m stadium at the PU coordinates (used by the tests)
+    default_ground: str = "pu"
     satellite_tile_url: str = ""
     satellite_attribution: str = ""
     satellite_zoom: int = 18            # 18 = about 0.5 m per pixel

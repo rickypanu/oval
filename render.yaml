@@ -18,8 +18,8 @@ services:
         generateValue: true
       - key: ADMIN_KEY
         generateValue: true
-      - key: DEV_AUTH
-        value: "true"
+      - key: DEV_AUTH            # name-only test login: keep OFF on the public server
+        value: "false"
       - key: PUSH_ENABLED
         value: "true"
       # Optional, add later under the service's Environment tab:

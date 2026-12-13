@@ -46,6 +46,9 @@ class ClosedTrack:
             for i in range(n)
         )
         self.ccw = area2 > 0
+        self.lanes = LANE_COUNT if kind == "stadium" else 1
+        self.width_m = LANE_COUNT * LANE_WIDTH_M if kind == "stadium" else 2.0
+        self.surface: str | None = None
 
     # ------------------------------------------------------------------ queries
     def _outward_normal(self, i: int) -> tuple[float, float]:
@@ -107,6 +110,9 @@ class ClosedTrack:
             "name": self.name,
             "kind": self.kind,
             "length_m": round(self.length, 2),
+            "lanes": self.lanes,
+            "width_m": round(self.width_m, 2),
+            "surface": self.surface,
             "points": [[round(px, 3), round(py, 3)] for px, py in self.pts],
         }
 

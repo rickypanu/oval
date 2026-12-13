@@ -101,7 +101,7 @@ class LiveHub:
         if snap["status"] == "on_track":
             track = self.ground.tracks.get(snap["track_id"])
             if track is not None:
-                offset = display_offset(meta["lane"]) if track.kind == "stadium" else 0.0
+                offset = display_offset(min(meta["lane"], track.lanes)) if track.lanes > 1 else 0.0
                 x, y = track.point_at(snap["s"], offset)
         await self.backend.publish(meta["run_id"], {
             "id": meta["user_id"],

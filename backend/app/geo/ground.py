@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 from .geofence import convex_hull, inside_with_buffer
 from .landmarks import Landmark, to_local
 from .projection import LocalProjector
-from .tracks import STD_RADIUS_M, STD_STRAIGHT_M, ClosedTrack, smooth_and_resample, stadium_track
+from .tracks import (LANE_COUNT, LANE_WIDTH_M, STD_RADIUS_M, STD_STRAIGHT_M, ClosedTrack,
+                     smooth_and_resample, stadium_track)
 
 
 class TrackConfig(BaseModel):
@@ -16,6 +17,10 @@ class TrackConfig(BaseModel):
     straight_m: float = STD_STRAIGHT_M      # stadium only
     radius_m: float = STD_RADIUS_M           # stadium only
     points_latlng: list[list[float]] | None = None  # polyline only: [[lat, lng], ...]
+    lanes: int | None = Field(default=None, ge=1, le=10)        # default: 8 for stadium, 1 for a path
+    width_m: float | None = Field(default=None, gt=0, le=30)    # running surface width
+    surface: str | None = Field(default=None, pattern="^(grass|synthetic|cinder|dirt)$")
+    smooth_window: int = Field(default=5, ge=1, le=15)          # 1 = keep a traced line exactly as drawn
 
 
 def _approx_block(lat: float, lng: float, radius_m: float = 280.0, n: int = 24) -> list[list[float]]:
@@ -44,7 +49,7 @@ class GroundConfig(BaseModel):
     # "At the ground" area: approximate circle (covers the whole sports block) until traced.
     boundary_latlng: list[list[float]] | None = Field(default_factory=lambda: _approx_block(PU_LAT, PU_LNG))
     calibrated: bool = False
-    track_surface: str = Field(default="grass", pattern="^(grass|synthetic|cinder)$")   # PU's track is grass
+    track_surface: str = Field(default="grass", pattern="^(grass|synthetic|cinder|dirt)$")  # PU's oval: worn dirt
     landmarks: list[Landmark] = Field(default_factory=list)
 
 
@@ -65,7 +70,12 @@ class Ground:
                 if not t.points_latlng:
                     continue
                 xy = [self.proj.to_xy(lat, lng) for lat, lng in t.points_latlng]
-                self.tracks[t.id] = ClosedTrack(t.id, t.name, smooth_and_resample(xy), kind="polyline")
+                self.tracks[t.id] = ClosedTrack(
+                    t.id, t.name, smooth_and_resample(xy, window=t.smooth_window), kind="polyline")
+            tr = self.tracks[t.id]
+            tr.lanes = t.lanes or (LANE_COUNT if tr.kind == "stadium" else 1)
+            tr.width_m = t.width_m or (tr.lanes * LANE_WIDTH_M if tr.kind == "stadium" else 2.0)
+            tr.surface = t.surface
         if cfg.boundary_latlng:
             self.boundary = [self.proj.to_xy(lat, lng) for lat, lng in cfg.boundary_latlng]
         else:

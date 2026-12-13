@@ -37,7 +37,19 @@ KIND_DEFAULTS: dict[str, dict] = {
     "gate": {"length_m": 4.0, "width_m": 1.0, "height_m": 3.0, "label": "Gate"},
     "trees": {"length_m": 0.0, "width_m": 0.0, "label": "Trees"},
     "area": {"length_m": 20.0, "width_m": 20.0, "label": "Area"},
+    # added for grounds traced in Google Earth
+    "boxing": {"length_m": 6.1, "width_m": 6.1, "height_m": 1.0, "label": "Boxing ring"},
+    "climbing": {"length_m": 6.0, "width_m": 2.0, "height_m": 6.0, "label": "Rope climbing frame"},
+    "court": {"length_m": 28.0, "width_m": 15.0, "label": "Court"},
+    "pitch": {"length_m": 20.12, "width_m": 3.05, "label": "Cricket pitch"},
+    "sprint": {"length_m": 100.0, "width_m": 7.32, "label": "Sprint lanes"},
+    "light": {"length_m": 1.0, "width_m": 1.0, "height_m": 12.0, "label": "Floodlight"},
+    "footpath": {"length_m": 0.0, "width_m": 2.0, "label": "Footpath"},
+    "road": {"length_m": 0.0, "width_m": 7.0, "label": "Road"},
+    "wall": {"length_m": 0.0, "width_m": 0.25, "height_m": 2.0, "label": "Wall"},
+    "fence": {"length_m": 0.0, "width_m": 0.1, "height_m": 2.0, "label": "Fence"},
 }
+LINE_KINDS = ("footpath", "road", "wall", "fence")        # drawn along a line, not around a centre
 KINDS = tuple(KIND_DEFAULTS)
 
 
@@ -54,6 +66,11 @@ class Landmark(BaseModel):
     surface: str | None = Field(default=None, max_length=20)   # e.g. "synthetic", "grass", "clay", "cement"
     polygon_latlng: list[list[float]] | None = None             # buildings/areas with an exact outline
     points_latlng: list[list[float]] | None = None              # trees: one point per tree
+    line_latlng: list[list[float]] | None = None                # footpaths, roads, walls, fences
+    fence_m: float | None = Field(default=None, gt=0, le=10)    # see-through fence around an area (height)
+    wall_m: float | None = Field(default=None, gt=0, le=10)     # solid wall around an area (height)
+    roof_m: float | None = Field(default=None, gt=0, le=30)     # roofed (e.g. a covered boxing ring)
+    lanes: int | None = Field(default=None, ge=1, le=12)        # sprint lanes
 
     @model_validator(mode="after")
     def _fill(self):
@@ -69,6 +86,9 @@ class Landmark(BaseModel):
         if self.kind == "trees":
             if not self.points_latlng:
                 raise ValueError("trees need points_latlng")
+        elif self.kind in LINE_KINDS:
+            if not self.line_latlng or len(self.line_latlng) < 2:
+                raise ValueError(f"a {self.kind} needs line_latlng (2+ points)")
         elif self.polygon_latlng is None and (self.lat is None or self.lng is None):
             raise ValueError("a landmark needs lat/lng (centre) or polygon_latlng")
         return self
@@ -165,6 +185,14 @@ def to_local(lm: Landmark, proj: LocalProjector, frame_angle_deg: float) -> dict
         "length_m": lm.length_m, "width_m": lm.width_m, "height_m": lm.height_m,
         "angle_deg": round(lm.angle_deg - frame_angle_deg, 2),
     }
+    for extra in ("fence_m", "wall_m", "roof_m", "lanes"):
+        if getattr(lm, extra) is not None:
+            out[extra] = getattr(lm, extra)
+    if lm.kind in LINE_KINDS:
+        out["line"] = [[round(c, 2) for c in proj.to_xy(lat, lng)] for lat, lng in lm.line_latlng]
+        xs, ys = zip(*out["line"])
+        out["x"], out["y"] = sum(xs) / len(xs), sum(ys) / len(ys)
+        return out
     if lm.kind == "trees":
         out["points"] = [[round(c, 2) for c in proj.to_xy(lat, lng)] for lat, lng in lm.points_latlng]
         xs, ys = zip(*out["points"])
@@ -186,6 +214,8 @@ def footprint_local(lm_local: dict) -> list[tuple[float, float]]:
         return [tuple(p) for p in lm_local["polygon"]]
     if lm_local.get("points"):
         return [tuple(p) for p in lm_local["points"]]
+    if lm_local.get("line"):
+        return [tuple(p) for p in lm_local["line"]]
     a = math.radians(lm_local["angle_deg"])
     hl, hw = (lm_local["length_m"] or 0) / 2, (lm_local["width_m"] or 0) / 2
     if lm_local["kind"] == "cricket":

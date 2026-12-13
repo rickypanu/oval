@@ -40,13 +40,14 @@ Follow "Deploy the backend" below, then put `https://YOUR-APP.onrender.com` in t
 ### What works without any setup
 | Feature | Works now? | Optional setup to unlock |
 |---|---|---|
-| Login (name), runs, laps, live 3D, leaderboards, workouts | ✅ | none |
+| Accounts: sign up / log in with username (or email) + password | ✅ | none |
+| Runs, laps, live 3D, leaderboards, workouts | ✅ | none |
 | Camera rep counting | ✅ (needs internet once to download the pose model) | none |
 | Anti-cheat, insights, race predictions | ✅ | none |
 | AI coach notes | ✅ rule-based coach | `GEMINI_API_KEY` for Gemini-written notes |
 | Data kept after a server restart | ❌ in-memory database | `MONGO_URI` (MongoDB Atlas free) |
 | Push notifications | ❌ off, the app says so in Profile | Firebase `google-services.json` + EAS project id |
-| Google sign-in | ❌ off | see "Enable Google sign-in" |
+| "Continue with Google" button | ❌ hidden | see "Enable Google sign-in" (10 min) |
 | Satellite photo under the 3D | ❌ plain grass | `SATELLITE_TILE_URL` |
 | Exact track position | ≈ close (default angle and size) | calibration walk |
 
@@ -59,8 +60,9 @@ Follow "Deploy the backend" below, then put `https://YOUR-APP.onrender.com` in t
 The app has three safety nets:
 - **"Ovalo hit an error" dialog or "Something went wrong" screen**: a JavaScript error was caught,
   and the app stays open. Screenshot the message and send it.
-- **"3D view is off" on the Ground tab**: the 3D view (OpenGL) closed the app last time, so it starts
-  without it. Everything else works. Tap "Try 3D again" to retry.
+- **Ground tab opens on the "2D map" with a yellow note**: the 3D view (OpenGL) closed the app last time,
+  so it starts on the flat 2D map (no OpenGL). Live runners, runs and workouts all work. Tap "3D" to retry.
+  The 2D map / 3D switch (top-left) is remembered, so on a weak phone you can simply stay on the 2D map.
 - **Yellow note on the login screen** ("Ovalo closed while starting last time"): a native crash during startup.
 
 If it still closes with **no message at all**, it's a native crash. Get the Android log (one time setup, 5 min):
@@ -76,11 +78,67 @@ If it still closes with **no message at all**, it's a native crash. Get the Andr
 4. Open Ovalo until it closes, wait 5 s, press `Ctrl + C`, and send `ovalo-crash.txt`
    (or the lines mentioning `FATAL`, `AndroidRuntime`, `ReactNativeJS` or `com.rickypanu.ovalo`).
 
-### Enable Google sign-in (later)
-1. `cd mobile && npm install @react-native-google-signin/google-signin`
-2. Replace `src/lib/googleAuth.ts` with the contents of `docs/googleAuth.full.ts.txt`.
-3. Add `"@react-native-google-signin/google-signin"` to `plugins` in `app.json`.
-4. Do the Google Cloud steps in "Phase 2: one-time setup" below, then rebuild.
+### Accounts and login (like Instagram)
+- **Sign up:** email (optional), full name, username, password. The username is checked live
+  ("@ricky.panu is available ✓"). Rules: 3–30 lowercase letters, numbers, `.` and `_`.
+- **Log in:** username *or* email + password. After 8 wrong passwords, that account is locked for 15 minutes.
+- **Continue with Google:** shown on both screens once you set it up (below). A Google account gets a
+  username automatically and can add a password later in Profile → Account, to log in both ways.
+- **Profile → Account:** change name, username and password.
+- Passwords are stored only as **scrypt hashes** (never readable, not even by you in MongoDB).
+- On Render keep `DEV_AUTH=false` (the old name-only test login). Only turn it on for laptop testing.
+
+### Enable Google sign-in (about 10 minutes, free)
+1. Open **console.cloud.google.com** → create a project "Ovalo".
+2. **APIs & Services → OAuth consent screen**: User type *External*, app name *Ovalo*, your email as
+   support and developer email → save. Then press **Publish app** (otherwise only "test users" can sign in).
+3. **Credentials → Create credentials → OAuth client ID → Web application**, name "Ovalo web" → Create.
+   Copy the **Client ID** (ends with `.apps.googleusercontent.com`). This is the only ID you paste anywhere.
+4. Get your APK's signing fingerprint: in `mobile/` run
+   `npx eas-cli@latest credentials -p android` → choose the `preview` profile → copy the **SHA1 Fingerprint**.
+   (Or on expo.dev → your project → Credentials → Android.)
+5. **Create credentials → OAuth client ID → Android**: package name `com.rickypanu.ovalo`, paste the SHA-1 → Create.
+   Nothing to copy from this one: it just tells Google your APK is allowed.
+6. In `mobile/app.json` → `"extra"` → `"googleWebClientId": "<the web Client ID from step 3>"`.
+7. On Render → your service → **Environment** → `GOOGLE_CLIENT_IDS` = the same web Client ID → Save.
+8. Rebuild the APK. The "Continue with Google" button now appears.
+
+If Google shows **DEVELOPER_ERROR**, the SHA-1 or package name in step 5 doesn't match this APK
+(e.g. the APK was signed with a different keystore). Add another Android client with the right SHA-1.
+
+## Your real ground from Google Earth (KML)
+
+The server's default ground is **the PU Main Sports Ground you traced in Google Earth**
+(`backend/app/geo/data/pu_ground.kmz`). It's used automatically, with no setup:
+
+| From your file | In the app |
+|---|---|
+| `boundary: Sports block` | the "at the ground" area for live tracking (+ 20 m) |
+| `track: Main oval` + `edge: Main oval` | the running line = middle of the path: **406 m per lap, 2.3 m wide dirt path** |
+| `track: Outer track` | the outer jogging loop around the block: **about 1,140 m per lap**, laps counted separately (add `width 3` to change its 2 m width) |
+| `hockey: Hockey field` | FIH markings and goals, fitted to your corners (91.6 × 55.1 m) |
+| `area: ...` with `fence 2` / `wall 2` | an area with a see-through fence / solid wall around it |
+| `area: Hockey stadium` (no height given) | a 1.5 m wall (add `wall 2` to its description to change) |
+| `boxing: Boxing ring` (`height 1`) | a raised ring with corner posts and ropes (`roof 4` adds a roof) |
+| `gate: ...` | gate frames on the boundary |
+
+**Add more later** (courts, tree rows, footpaths, buildings, the outer track...). Name shapes `type: Name`
+as in the KML guide, save the file again, then upload it to the live server:
+```
+cd backend
+python scripts/import_kml.py Ovalo_PU_Ground.kmz --check                      # see what will be imported
+python scripts/import_kml.py Ovalo_PU_Ground.kmz --server https://YOUR-APP.onrender.com --admin-key YOUR_ADMIN_KEY
+```
+(ADMIN_KEY is in Render → Environment.) Or replace `backend/app/geo/data/pu_ground.kmz` and push to GitHub.
+
+Supported types: `boundary`, `track`, `edge`, `hockey`, `football`, `cricket`, `basketball`, `volleyball`, `tennis`,
+`kabaddi`, `netball`, `swimming_pool`, `boxing`, `climbing`, `court`, `pitch`, `sprint` (`lanes 6`), `building`,
+`stand`, `area`, `footpath`, `road`, `wall`, `fence`, `trees` (path, `spacing 6`), `tree` (point), `gate`, `light`.
+Description values: `height`, `width`, `fence`, `wall`, `roof`, `lanes`, `spacing`, `surface` (e.g. `surface cement`).
+
+**If the app still shows the old textbook oval:** your Render database has an older saved ground. Either run the
+import command above, or reset to the default once:
+`curl -X POST -H "X-Admin-Key: YOUR_ADMIN_KEY" https://YOUR-APP.onrender.com/ground/reset`
 
 ## What works in Phase 1
 
@@ -96,7 +154,7 @@ If it still closes with **no message at all**, it's a native crash. Get the Andr
 - **Ghost mode:** your runs still count, but you don't appear on the live view.
 - **Workouts:** manual logging of any activity, with a feed and a leaderboard for each exercise.
 - **Camera rep counting** for 5 exercises: push-ups, squats, sit-ups, jumping jacks and lunges (see below).
-- **Tests:** 67 backend tests (including simulated noisy GPS laps on both loops), plus rep-counter
+- **Tests:** 96 backend tests (including simulated noisy GPS laps on both loops), plus rep-counter
   tests on synthetic poses (`npm run test:reps` in `mobile/`).
 
 ## 1. Run the backend locally
@@ -105,7 +163,7 @@ If it still closes with **no message at all**, it's a native crash. Get the Andr
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 67 tests
+python -m pytest -q                                  # 96 tests
 uvicorn app.main:app --reload                        # http://localhost:8000/docs
 ```
 
@@ -354,7 +412,11 @@ Rep tests check that textbook reps score ≥ 85, that shallow or rushed reps sco
 
 | Method | Path | What |
 |---|---|---|
-| POST | `/auth/google`, `/auth/dev` | Google sign-in (ID token), name-only test login |
+| POST | `/ground/import-kml` · `/ground/reset` | Upload a Google Earth .kml/.kmz (admin) · back to the default ground |
+| POST | `/auth/signup`, `/auth/login` | Create an account / log in with username or email + password |
+| GET | `/auth/username-available?username=` | Live username check for the sign-up screen |
+| POST | `/auth/google`, `/auth/dev` | Google sign-in (ID token), name-only test login (DEV_AUTH) |
+| PATCH | `/me` · POST `/me/password` | Change name/username · change or add a password |
 | GET / PATCH | `/me`, `/me/privacy`, `/me/notifications` | profile, ghost mode, notification switches |
 | POST / DELETE | `/me/push-token` | register / remove this phone's Expo push token |
 | GET | `/ground` | track polylines (local metres), boundary, calibration status |
