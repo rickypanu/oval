@@ -42,7 +42,7 @@ def test_push_token_validation_and_prefs(client):
     assert client.post("/me/push-token", json={"token": "not-a-token"}, headers=h).status_code == 422
     add_token(client, h, 1)
     me = client.patch("/me/notifications", json={"competition": False}, headers=h).json()
-    assert me["notify"] == {"ground_activity": True, "competition": False}
+    assert me["notify"] == {"ground_activity": True, "competition": False, "social": True}
 
 
 def test_run_started_notifies_others_once(client):
@@ -59,6 +59,7 @@ def test_run_started_notifies_others_once(client):
     assert [m["to"] for m in msgs] == ["ExponentPushToken[device2]"]          # not Aman himself, not Riya (opted out)
     assert msgs[0]["title"] == "Aman is running at the ground"
     assert msgs[0]["data"]["type"] == "run_started"
+    assert msgs[0]["data"]["user_id"] == aman          # tapping it follows Aman on the 3D ground
 
     client.post("/runs/start", headers=h_aman)          # same active run again: no repeat
     assert len(sent(client)) == 1

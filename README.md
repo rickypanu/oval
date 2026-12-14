@@ -13,12 +13,10 @@ mobile/    Expo (SDK 58) Android app: 3D ground, run tracking, workout log, lead
 This build needs **no** Firebase, Google Cloud, MapTiler, Gemini, Redis or ngrok. Those are optional extras (see the table below).
 The ground is already set to **PU Main Sports Ground (30.758898, 76.765662)**.
 
-### A. Start the backend on your laptop (2 minutes)
-- **Windows:** double-click `backend/run_local.bat`
-- **Mac/Linux:** `./backend/run_local.sh`
-
-It installs everything, starts the server on port 8000 and prints the address to type in the app (like `http://192.168.1.7:8000`).
-The phone and laptop must be on the **same Wi-Fi**. On Windows, click **Allow** if the firewall asks about Python.
+### A. The backend
+The app talks to **https://oval-6q42.onrender.com** (set in `mobile/app.json` → `"extra"` → `"apiUrl"`).
+To use a different server, change that value and rebuild the APK.
+For backend development on your laptop: `backend/run_local.bat` (Windows) or `./backend/run_local.sh`.
 
 ### B. Build the APK in the cloud (free, about 15 minutes, no Android Studio)
 ```bash
@@ -31,11 +29,11 @@ npx eas-cli@latest build -p android --profile preview
 When it finishes, it shows a link or QR code. Open it on your phone and install the APK. Android will ask you to allow "install unknown apps".
 
 ### C. Use it
-1. Open Ovalo. On the login screen, tap **Server → Change**, enter the address from step A, then tap **Save & test**. It should show 🟢 connected.
-2. Enter your name and start. You can change the server later (to Render, for example) **without rebuilding the APK**.
+Open Ovalo, tap **Sign up**, create your account and start. (The first request after a quiet spell can take
+about a minute while the free Render server wakes up.)
 
-### D. Real users: deploy the backend to Render (free)
-Follow "Deploy the backend" below, then put `https://YOUR-APP.onrender.com` in the app's Server field.
+### D. Deploy updates of the backend to Render (free)
+Push to GitHub; Render redeploys automatically (see "Deploy the backend" below).
 
 ### What works without any setup
 | Feature | Works now? | Optional setup to unlock |
@@ -46,8 +44,8 @@ Follow "Deploy the backend" below, then put `https://YOUR-APP.onrender.com` in t
 | Anti-cheat, insights, race predictions | ✅ | none |
 | AI coach notes | ✅ rule-based coach | `GEMINI_API_KEY` for Gemini-written notes |
 | Data kept after a server restart | ❌ in-memory database | `MONGO_URI` (MongoDB Atlas free) |
-| Push notifications | ❌ off, the app says so in Profile | Firebase `google-services.json` + EAS project id |
-| "Continue with Google" button | ❌ hidden | see "Enable Google sign-in" (10 min) |
+| Push notifications | ❌ off, the app says so in Profile | see "Firebase" below (20 min) |
+| "Continue with Google" button | ❌ hidden | see "Firebase" below (same setup) |
 | Satellite photo under the 3D | ❌ plain grass | `SATELLITE_TILE_URL` |
 | Exact track position | ≈ close (default angle and size) | calibration walk |
 
@@ -88,23 +86,61 @@ If it still closes with **no message at all**, it's a native crash. Get the Andr
 - Passwords are stored only as **scrypt hashes** (never readable, not even by you in MongoDB).
 - On Render keep `DEV_AUTH=false` (the old name-only test login). Only turn it on for laptop testing.
 
-### Enable Google sign-in (about 10 minutes, free)
-1. Open **console.cloud.google.com** → create a project "Ovalo".
-2. **APIs & Services → OAuth consent screen**: User type *External*, app name *Ovalo*, your email as
-   support and developer email → save. Then press **Publish app** (otherwise only "test users" can sign in).
-3. **Credentials → Create credentials → OAuth client ID → Web application**, name "Ovalo web" → Create.
-   Copy the **Client ID** (ends with `.apps.googleusercontent.com`). This is the only ID you paste anywhere.
-4. Get your APK's signing fingerprint: in `mobile/` run
-   `npx eas-cli@latest credentials -p android` → choose the `preview` profile → copy the **SHA1 Fingerprint**.
-   (Or on expo.dev → your project → Credentials → Android.)
-5. **Create credentials → OAuth client ID → Android**: package name `com.rickypanu.ovalo`, paste the SHA-1 → Create.
-   Nothing to copy from this one: it just tells Google your APK is allowed.
-6. In `mobile/app.json` → `"extra"` → `"googleWebClientId": "<the web Client ID from step 3>"`.
-7. On Render → your service → **Environment** → `GOOGLE_CLIENT_IDS` = the same web Client ID → Save.
-8. Rebuild the APK. The "Continue with Google" button now appears.
+### Firebase: Google sign-in + push notifications (about 20 minutes, free)
+One Firebase project does both. Firebase is built on Google Cloud, so if you already made a Google Cloud project
+("Ovalo") for sign-in, **add Firebase to that same project**: never make a second one.
 
-If Google shows **DEVELOPER_ERROR**, the SHA-1 or package name in step 5 doesn't match this APK
-(e.g. the APK was signed with a different keystore). Add another Android client with the right SHA-1.
+**1. Firebase project**
+- Open **console.firebase.google.com** → **Create a project** (or *Add project*).
+- Already have the Google Cloud project? Choose **"Add Firebase to Google Cloud project"** (or pick it from the
+  project list) and select it. Otherwise just name it "Ovalo".
+- Google Analytics: not needed (turn it off) → **Create project**.
+
+**2. Your APK's SHA-1** (the fingerprint Google uses to recognise your APK)
+```
+cd mobile
+npx eas-cli@latest credentials -p android
+```
+Choose **preview** → **Keystore** → copy the **SHA1 Fingerprint** (`AB:12:CD:...`).
+
+**3. Android app in Firebase**
+- Project Overview → **Add app** → **Android** (robot icon).
+- Package name: `com.rickypanu.ovalo` · Nickname: `Ovalo` · **Debug signing certificate SHA-1:** paste the SHA-1.
+- **Register app** → **Download google-services.json** → put it in `mobile/` (next to `app.json`).
+- Skip the "Add Firebase SDK" steps (Next → Next → Continue to console). Nothing to code.
+
+**4. Turn on Google sign-in**
+- **Build → Authentication → Get started → Sign-in method → Google → Enable**, pick your support email → **Save**.
+  (This makes sure the project has a *Web client*.)
+- ⚙️ **Project settings → Your apps → Ovalo (Android) → Download google-services.json again** and replace the
+  file in `mobile/`. The app reads the Web client ID from it automatically.
+- Copy the **Web client ID**: Authentication → Sign-in method → Google → *Web SDK configuration* → Web client ID.
+  On Render → **Environment** → `GOOGLE_CLIENT_IDS` = that ID → Save.
+  (If you also made a Web client in Google Cloud before, you can list both, comma-separated.)
+
+**5. Push notifications (FCM key for Expo)**
+- Firebase ⚙️ **Project settings → Service accounts → Generate new private key** → a `.json` file downloads.
+  **It's secret:** don't share it, don't put it in the project or on GitHub.
+- Upload it once:
+  ```
+  npx eas-cli@latest credentials -p android
+  ```
+  **preview** → **Google Service Account** → **Manage your Google Service Account Key for Push Notifications (FCM V1)**
+  → **Set up** → upload that `.json`.
+
+**6. Build the APK** (`npx eas-cli@latest build -p android --profile preview`). Now "Continue with Google" works
+and Profile shows notifications as on.
+
+| Problem | Fix |
+|---|---|
+| Google shows **DEVELOPER_ERROR** | the SHA-1 in step 3 isn't from this APK's keystore: Project settings → Your apps → **Add fingerprint** |
+| "Google sign-in is not set up in this build" | `google-services.json` isn't in `mobile/` when building, or step 4 was skipped (no Web client) |
+| Sign-in works but the server says 401 | `GOOGLE_CLIENT_IDS` on Render isn't the Web client ID from step 4 |
+| Push "not set up" in Profile | `google-services.json` missing, or no EAS project id (`npx eas-cli@latest init`) |
+| No notifications arrive | step 5 (FCM V1 key) not done |
+
+`google-services.json` is **not** secret (Google designed it to ship inside apps), so it can go to GitHub.
+The service-account key from step 5 **is** secret, and `.gitignore` keeps such files out.
 
 ## Your real ground from Google Earth (KML)
 
@@ -227,8 +263,8 @@ Sign up at **cron-job.org** → Create cronjob → URL `https://ovalo-api.onrend
 Without this, the first request after a quiet spell takes about a minute while the server wakes up.
 
 ### Step 5: Point the app at Render
-In the app: login screen → **Server → Change** → `https://ovalo-api.onrender.com` → **Save & test** → 🟢.
-No rebuild is needed. Everyone using the app enters the same address.
+Put your Render address in `mobile/app.json` → `"extra"` → `"apiUrl"` (already `https://oval-6q42.onrender.com`)
+and build the APK. Everyone's app uses that server.
 
 ### Updating later
 Push to GitHub (`git add . && git commit -m "update" && git push`) and Render redeploys automatically.
@@ -261,7 +297,7 @@ The default ground position is a **placeholder**. Do this once:
 
 **What's new**
 - **Google sign-in:** "Continue with Google" on the login screen. The backend verifies the ID token and keeps
-  one account per Google user. The name-only test login stays until you set `EXPO_PUBLIC_DEV_LOGIN=false`.
+  one account per Google user. (The old name-only test login has been removed from the app.)
 - **Push notifications** (Expo push service, free), with on/off switches in the Me tab:
   - *Someone starts running*: each person gets at most one of these every 20 minutes, the same runner is announced
     at most once an hour, and ghost-mode runners are never announced.
@@ -272,20 +308,8 @@ The default ground position is a **placeholder**. Do this once:
 - **Backend:** `GET /runs/{id}/splits`, `POST/DELETE /me/push-token`, `PATCH /me/notifications`.
   6 new tests (33 in total).
 
-**One-time setup (about 30 minutes)**
-
-1. **EAS project:** in `mobile/`, run `npx eas-cli@latest init`. It writes your project id into the config.
-   Or set `EAS_PROJECT_ID`, or paste the id into `app.json` → `extra.eas.projectId`.
-2. **Firebase (needed for Android push):** create a Firebase project, add an Android app with package
-   `com.rickypanu.ovalo`, download **google-services.json** and put it in `mobile/`. The build picks it up
-   automatically (see `app.config.ts`). Until then the app still builds, and Profile shows "push not set up".
-3. **FCM key for Expo:** in Firebase, create a service-account key (FCM V1), then upload it with
-   `npx eas-cli@latest credentials` → Android → Google Service Account → push notifications.
-4. **Google sign-in:** in Google Cloud (the same project as Firebase works), create two OAuth clients:
-   - *Web application*: put its client id in `mobile/.env` (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`) and in the backend's `GOOGLE_CLIENT_IDS`.
-   - *Android*: package `com.rickypanu.ovalo` plus the **SHA-1** of your signing key
-     (`npx eas-cli@latest credentials` shows it for EAS builds; add your debug key's SHA-1 too for `expo run:android`).
-5. Rebuild the app (`eas build -p android --profile preview`). Push and Google sign-in need a real build, not Expo Go.
+**One-time setup:** EAS project id (`npx eas-cli@latest init` in `mobile/`), then follow
+**"Firebase: Google sign-in + push notifications"** near the top of this file.
 
 ## Phase 3: anti-cheat and scaling to more users
 
@@ -408,6 +432,28 @@ Rep tests check that textbook reps score ≥ 85, that shallow or rushed reps sco
   stop jitter from being counted. Half reps aren't counted and show a hint ("Go lower: elbows to 90°").
 - **Saving:** reps are saved as `source: "camera"`. The backend accepts camera reps only for these 5 exercises.
 
+## Social: feed, stories, meetups, challenges (Phase 5)
+
+Everything here runs on the same Render server and MongoDB; nothing else to set up except Brevo for email.
+
+- **Feed tab:** posts from people you follow (or everyone at PU). After a run, tap **Post to feed**: the draft already
+  has your laps, map of the real ground and a **✓ Verified at PU ground** badge when the step counter confirmed it.
+  Workouts (e.g. "52 push-ups, form 91%") can be posted the same way. Add up to 6 photos (resized on the phone to
+  1080 px and stored in MongoDB, so no photo service is needed for now).
+- **Reactions** ❤️ 🔥 💪 👏 (double-tap = ❤️, hold the heart for the rest), **comments with replies** and **@mentions**.
+- **Stories:** a red **LIVE** ring means that person is running at the ground right now; tap it to watch them on the
+  3D ground with the camera following them. Normal rings show their posts from the last 24 hours.
+- **Share picture:** a 1080 × 1920 Instagram-story picture of your run drawn on the real ground, shared with the
+  phone's share sheet.
+- **Compete tab:** weekly leaders, **ground challenges** (most laps, fastest lap, first to X km; only unflagged runs at
+  the ground count) and **meetups** (Going / Maybe, a push 30 minutes before, and a group chat).
+- **Safety:** report posts, comments, people, meetups and chat messages; block someone (hides everything both ways).
+  Three different reports hide a post until the admin checks it: `GET /admin/reports`, `POST /admin/reports/resolve`
+  with `X-Admin-Key`.
+- **Email (Brevo):** add and verify an email in Me → Account; then **Forgot your password?** on the login screen sends
+  a 6-digit code. On Render add `BREVO_API_KEY`, `MAIL_FROM` (a sender verified in Brevo) and `MAIL_FROM_NAME`.
+  Without a key, codes are only printed in the Render log ("DEV EMAIL").
+
 ## API overview
 
 | Method | Path | What |
@@ -428,11 +474,20 @@ Rep tests check that textbook reps score ≥ 85, that shallow or rushed reps sco
 | GET | `/live/now` | public count of people on the ground |
 | GET / POST | `/admin/runs`, `/admin/runs/{id}/review` | admin: flagged-run queue, clear or confirm (`X-Admin-Key`) |
 | WS | `/ws/live?token=…` | send `viewer_location`, receive `positions` (1 Hz) or `locked` |
+| GET | `/feed?scope=following\|everyone`, `/stories`, `/posts/{id}`, `/users/{id}/posts` | feed, stories (LIVE first), posts |
+| GET / POST | `/runs/{id}/post-draft`, `/workouts/{id}/post-draft`, `/posts`, `/photos` | auto-made drafts, create a post, upload a photo |
+| POST | `/posts/{id}/react`, `/posts/{id}/comments` · DELETE `/comments/{id}` | reactions, comments and replies |
+| GET / POST | `/users?q=`, `/users/{id}`, `/users/{id}/follow`, `/users/{id}/block`, `/reports` | people, follow, block, report |
+| GET / POST | `/notifications`, `/notifications/read` | in-app notification list |
+| GET / POST | `/meetups`, `/meetups/{id}/rsvp`, `/meetups/{id}/messages` | meetups, RSVP, group chat |
+| GET / POST | `/challenges`, `/challenges/{id}/join` | ground challenges and standings |
+| POST | `/me/email`, `/me/email/verify`, `/auth/forgot`, `/auth/reset` | email verification and password reset (Brevo) |
 
 ## Next phases
 
 - **Phase 2:** done (see above).
 - **Phase 3:** done (see above).
 - **Phase 4:** done (see above).
+- **Phase 5 (social):** done (see above).
 - **Next ideas:** train a small model on real Ovalo data (once there are a few hundred runs) to replace the
   hand-set anti-cheat thresholds, add weekly training plans from the predictor, and add club/class challenges.

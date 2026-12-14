@@ -149,6 +149,7 @@ def _public(user: dict) -> dict:
         "name": user["name"],
         "username": user.get("username"),
         "email": user.get("email"),
+        "email_verified": bool(user.get("email") and user.get("email_verified")),
         "has_password": bool(user.get("password_hash")),
         "avatar_color": user.get("avatar_color", AVATAR_COLORS[0]),
         "privacy": user.get("privacy", {"show_live": True}),
@@ -199,6 +200,12 @@ async def signup(body: Signup, request: Request):
     except Exception as exc:  # unique index race: someone took it a moment ago
         raise HTTPException(409, "This username or email is taken.") from exc
     user["_id"] = res.inserted_id
+    if body.email:                                   # send the verification code (never blocks sign-up)
+        from .account_email import send_code
+        try:
+            await send_code(request.app, str(res.inserted_id), body.email, "verify")
+        except Exception:  # noqa: BLE001
+            pass
     return await _issue(db, user)
 
 
@@ -284,6 +291,7 @@ class PrivacyUpdate(BaseModel):
 class NotifyUpdate(BaseModel):
     ground_activity: bool | None = None
     competition: bool | None = None
+    social: bool | None = None
 
 
 class PushTokenIn(BaseModel):

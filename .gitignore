@@ -7,3 +7,8 @@ __pycache__/
 mobile/android/
 mobile/ios/
 mobile/.expo/
+mobile/.bundle-check/
+
+# Firebase service account keys are SECRET (google-services.json is not, keep that one)
+*firebase-adminsdk*.json
+*service-account*.json

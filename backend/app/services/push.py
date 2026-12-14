@@ -19,7 +19,7 @@ from ..core.config import get_settings
 log = logging.getLogger("push")
 
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
-DEFAULT_PREFS = {"ground_activity": True, "competition": True}
+DEFAULT_PREFS = {"ground_activity": True, "competition": True, "social": True}
 RECIPIENT_GAP_S = 20 * 60       # min gap between "someone is running" pings to one person
 RUNNER_GAP_S = 60 * 60          # don't announce the same runner again within an hour
 METRIC_NAMES = {"best_400m_s": "400 m", "best_1k_s": "1 km", "best_5k_s": "5 km"}
@@ -108,7 +108,7 @@ class Notifier:
             recipients,
             f"{runner_name} is running at the ground",
             "Come and join in, or open Ovalo at the ground to watch live.",
-            {"type": "run_started", "run_id": run_id},
+            {"type": "run_started", "run_id": run_id, "user_id": runner_id},
         )
 
     async def overtaken(self, runner_id: str, runner_name: str, metric: str, new_value: float,

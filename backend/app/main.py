@@ -3,12 +3,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import auth, ground, insights, live, runs, workouts
+import asyncio
+
+from .api import account_email, auth, challenges, ground, insights, live, meetups, posts, runs, social, workouts
 from .ml.coach import gemini
 from .live.backends import MemoryLive, RedisLive
 from .core.config import get_settings
 from .db.mongo import connect, ensure_indexes
 from .live.hub import LiveHub
+from .services.mail import make_mailer
 from .services.push import ExpoPushSender, Notifier, RecordingSender
 
 
@@ -37,7 +40,10 @@ async def lifespan(app: FastAPI):
     sender = ExpoPushSender() if settings.push_enabled else RecordingSender()
     app.state.notifier = Notifier(db, sender, backend)
     app.state.coach_llm = gemini          # swappable in tests
+    app.state.mailer = make_mailer()      # Brevo, or the server log when no key is set
+    reminders = asyncio.create_task(meetups.reminder_loop(app))
     yield
+    reminders.cancel()
     await app.state.hub.stop_loop()
     if redis is not None:
         await redis.aclose()
@@ -56,6 +62,12 @@ app.include_router(workouts.router)
 app.include_router(workouts.leaderboard_router)
 app.include_router(live.router)
 app.include_router(insights.router)
+app.include_router(social.router)
+app.include_router(social.admin_router)
+app.include_router(posts.router)
+app.include_router(meetups.router)
+app.include_router(challenges.router)
+app.include_router(account_email.router)
 
 
 @app.get("/health")

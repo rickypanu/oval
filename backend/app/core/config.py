@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     # Ground used until an admin saves one: "pu" = the PU ground traced in Google Earth (app/geo/data/pu_ground.kmz),
     # "standard" = a plain 400 m stadium at the PU coordinates (used by the tests)
     default_ground: str = "pu"
+    # email (forgot password, verification): Brevo, free 300/day. Empty key -> emails are printed in the server log
+    brevo_api_key: str = ""
+    mail_from: str = ""                  # a sender address you verified in Brevo
+    mail_from_name: str = "Ovalo"
     satellite_tile_url: str = ""
     satellite_attribution: str = ""
     satellite_zoom: int = 18            # 18 = about 0.5 m per pixel
