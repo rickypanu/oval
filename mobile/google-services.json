@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "874556208477",
+    "project_id": "o-valo",
+    "storage_bucket": "o-valo.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:874556208477:android:b536e71e80dfc6d16624b4",
+        "android_client_info": {
+          "package_name": "com.rickypanu.ovalo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "874556208477-blm6kkut9lo37ndt55c5vgammienv9h9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.rickypanu.ovalo",
+            "certificate_hash": "34ed4c46abcc486b5150e8f28260499473f9ddef"
+          }
+        },
+        {
+          "client_id": "874556208477-8h552recm8jmut9iojld7jobe12t598k.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQSMvClgKIm0RGceaml-9BTVSZ0QrUvdM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "874556208477-8h552recm8jmut9iojld7jobe12t598k.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

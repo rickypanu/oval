@@ -1,18 +1,15 @@
 /**
- * Builds the 3D ground from the SAME track polylines the backend uses, so a
- * runner's position from the server always lands exactly on the drawn track.
+ * Ground geometry without any 3D library: track outlines, widths, colours.
+ * Used by the 2D maps in the app and by the 3D page (web3d/), so both draw the same ground.
  *
  * Backend frame: x along the 400 m track's long axis, y across (metres).
- * three.js frame: x = x, z = -y, y is up.
  */
-import * as THREE from 'three';
-
 export const LANE_WIDTH = 1.22;
 export const LANE_COUNT = 8;
 
 type P = [number, number];
 
-function isCcw(pts: P[]): boolean {
+export function isCcw(pts: P[]): boolean {
   let a = 0;
   for (let i = 0; i < pts.length; i++) {
     const [x1, y1] = pts[i];
@@ -40,30 +37,6 @@ export function offsetLoop(pts: P[], d: number): P[] {
   });
 }
 
-/** Flat ring (band) between two offsets of a loop, lying on the ground. */
-export function bandGeometry(pts: P[], inner: number, outer: number): THREE.BufferGeometry {
-  const outerPts = offsetLoop(pts, outer);
-  const innerPts = offsetLoop(pts, inner);
-  const shape = new THREE.Shape(outerPts.map(([x, y]) => new THREE.Vector2(x, y)));
-  shape.holes.push(new THREE.Path(innerPts.map(([x, y]) => new THREE.Vector2(x, y))));
-  const geo = new THREE.ShapeGeometry(shape, 1);
-  geo.rotateX(-Math.PI / 2); // (x, y, 0) -> (x, 0, -y)
-  return geo;
-}
-
-export function polygonGeometry(pts: P[]): THREE.BufferGeometry {
-  const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-  const geo = new THREE.ShapeGeometry(shape, 1);
-  geo.rotateX(-Math.PI / 2);
-  return geo;
-}
-
-export function loopLine(pts: P[], offset: number, color: string, height = 0.03): THREE.LineLoop {
-  const off = offsetLoop(pts, offset);
-  const geo = new THREE.BufferGeometry().setFromPoints(off.map(([x, y]) => new THREE.Vector3(x, height, -y)));
-  return new THREE.LineLoop(geo, new THREE.LineBasicMaterial({ color }));
-}
-
 export function bounds(pts: P[]): { minX: number; maxX: number; minY: number; maxY: number } {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const [x, y] of pts) {
@@ -74,12 +47,6 @@ export function bounds(pts: P[]): { minX: number; maxX: number; minY: number; ma
   }
   return { minX, maxX, minY, maxY };
 }
-
-/** Local backend metres -> three.js world position. */
-export function toWorld(x: number, y: number, height = 0): THREE.Vector3 {
-  return new THREE.Vector3(x, height, -y);
-}
-
 
 /** Offsets (from the track's line) of the inner and outer edge of its running surface. */
 export function trackEdges(t: { kind: string; lanes?: number; width_m?: number }): [number, number] {
@@ -108,16 +75,20 @@ export function ribbonEdges(pts: P[], width: number): { left: P[]; right: P[] } 
   return { left, right };
 }
 
-/** Flat strip along an open line (footpath, road), lying on the ground. */
-export function ribbonGeometry(pts: P[], width: number): THREE.BufferGeometry {
-  const { left, right } = ribbonEdges(pts, width);
-  const pos: number[] = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const quad = [left[i], right[i], right[i + 1], left[i], right[i + 1], left[i + 1]];
-    for (const [x, y] of quad) pos.push(x, 0, -y);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.computeVertexNormals();
-  return geo;
+const SURFACE_COLORS: Record<string, string> = {
+  synthetic: '#2f7d5b',
+  artificial_turf: '#2f7d5b',
+  grass: '#4f9a3f',
+  clay: '#b5653b',
+  cement: '#9aa3ad',
+  concrete: '#9aa3ad',
+  asphalt: '#6b7280',
+  wood: '#c79a5b',
+  mat: '#d98b3a',
+  dirt: '#a07a52',
+  sand: '#d8c69a',
+};
+
+export function surfaceColor(lm: { surface?: string | null }, fallback: string): string {
+  return (lm.surface && SURFACE_COLORS[lm.surface]) || fallback;
 }

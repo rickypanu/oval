@@ -3,15 +3,20 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import Avatar from '../components/social/Avatar';
+import Icon, { type IconName } from '../components/ui/Icon';
+import { colors } from '../theme';
 import { C, ui } from '../components/social/ui';
 import { api } from '../lib/api';
 import { useSocial } from '../lib/socialStore';
 import { fmtAgo } from '../lib/time';
 import type { AppNotification } from '../lib/types';
 
-const ICON: Record<string, string> = {
-  follow: '👤', reaction: '❤️', comment: '💬', reply: '↩️', mention: '@', meetup_new: '📅', meetup_going: '✅',
-  meetup_reminder: '⏰', meetup_cancelled: '✖️', challenge_new: '🏁',
+const ICON: Record<string, { name: IconName; color: string }> = {
+  follow: { name: 'person-add', color: colors.blue }, reaction: { name: 'heart', color: colors.red },
+  comment: { name: 'chatbubble', color: colors.green }, reply: { name: 'arrow-undo', color: colors.green },
+  mention: { name: 'at', color: colors.orange }, meetup_new: { name: 'calendar', color: colors.navy },
+  meetup_going: { name: 'checkmark-circle', color: colors.green }, meetup_reminder: { name: 'alarm', color: colors.amber },
+  meetup_cancelled: { name: 'close-circle', color: colors.red }, challenge_new: { name: 'flag', color: colors.orange },
 };
 
 export function openNotification(n: Pick<AppNotification, 'post_id' | 'meetup_id' | 'challenge_id' | 'actor' | 'type'>) {
@@ -53,7 +58,9 @@ export default function Notifications() {
         <Pressable style={[styles.row, !item.read && styles.unread]} onPress={() => openNotification(item)}>
           <View>
             <Avatar user={item.actor} size={42} />
-            <Text style={styles.icon}>{ICON[item.type] ?? '•'}</Text>
+            <View style={[styles.icon, { backgroundColor: (ICON[item.type] ?? { color: colors.muted }).color }]}>
+              <Icon name={ICON[item.type]?.name ?? 'notifications'} size={11} color="#fff" />
+            </View>
           </View>
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={styles.text}>{item.text}</Text>
@@ -61,7 +68,7 @@ export default function Notifications() {
           </View>
         </Pressable>
       )}
-      ListEmptyComponent={<View style={styles.center}><Text style={ui.muted}>No notifications yet.</Text></View>}
+      ListEmptyComponent={<View style={styles.center}><Icon name="notifications-off-outline" size={30} color={colors.faint} /><Text style={[ui.muted, { marginTop: 8 }]}>No notifications yet.</Text></View>}
     />
   );
 }
@@ -70,7 +77,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
   row: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
   unread: { backgroundColor: '#fff6f2' },
-  icon: { position: 'absolute', right: -6, bottom: -4, fontSize: 14 },
+  icon: { position: 'absolute', right: -4, bottom: -2, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   text: { color: C.text, fontSize: 15, lineHeight: 20 },
   ago: { color: C.muted, fontSize: 12, marginTop: 2 },
 });

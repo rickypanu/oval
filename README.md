@@ -432,6 +432,26 @@ Rep tests check that textbook reps score ≥ 85, that shallow or rushed reps sco
   stop jitter from being counted. Half reps aren't counted and show a hint ("Go lower: elbows to 90°").
 - **Saving:** reps are saved as `source: "camera"`. The backend accepts camera reps only for these 5 exercises.
 
+## Edit the ground in the app (admin key)
+
+Google Earth photos get old; the ground changes. **Me → Edit the ground (admin)** lets you fix it on the spot:
+
+- Unlock with your `ADMIN_KEY` (the phone remembers it until you tap **Forget key**).
+- **Tap** anything to select it. Small things zoom in automatically. Drag empty map to pan, pinch to zoom; the blue
+  dot is you.
+- **Courts, rings, gates (rectangles):** drag to move, orange dots to resize, ↻ to turn, or type exact metres.
+  **Make outline** turns it into 4 corners you can drag one by one.
+- **Curves (tracks, boundary, long outlines):** **Bend** is a brush: drag the line and nearby points follow smoothly
+  (brush 3 / 8 / 20 / 50 m). **Corners** for shapes with few points (+ to add a corner, hold to delete one).
+  **Move all** shifts the whole shape. Turn buttons rotate it.
+- **Walk it with GPS (most real):** "Walk around its edge" / "Walk along it" / "Walk this track again" /
+  "Walk the boundary". The server smooths the GPS wobble and fits courts to a clean rectangle when you save.
+- **＋** adds anything: a new track (walk it or draw a loop), courts, buildings, walls, paths, gates, floodlights, trees.
+- **Save** sends it to everyone (other phones pick it up when they open the Ground tab). **History → Undo the last save**
+  goes back one save at a time (the last 40 are kept). If someone else saved in between, you're asked to reload.
+
+API: `GET/PUT /ground/edit`, `GET /ground/history`, `POST /ground/undo`, `POST /ground/admin/check` (all `X-Admin-Key`).
+
 ## Social: feed, stories, meetups, challenges (Phase 5)
 
 Everything here runs on the same Render server and MongoDB; nothing else to set up except Brevo for email.

@@ -16,3 +16,8 @@ export function getGround(): Promise<GroundInfo> {
 export function cachedGround(): GroundInfo | null {
   return cached;
 }
+
+/** After the ground editor saves: everyone in this app uses the new ground straight away. */
+export function setCachedGround(g: GroundInfo): void {
+  cached = g;
+}

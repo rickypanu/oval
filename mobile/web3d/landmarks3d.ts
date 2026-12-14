@@ -8,29 +8,14 @@
  */
 import * as THREE from 'three';
 
-import { TRACK_SURFACE_COLORS, ribbonGeometry } from './trackGeometry';
-import type { LandmarkLocal } from './types';
+import { TRACK_SURFACE_COLORS, surfaceColor } from '../src/lib/geometry2d';
+import type { LandmarkLocal } from '../src/lib/types';
+import { ribbonGeometry } from './sceneGeometry';
 
 type Seg = [number, number, number, number];
 const LINE_Y = 0.03;
 
-const SURFACE_COLORS: Record<string, string> = {
-  synthetic: '#2f7d5b',
-  artificial_turf: '#2f7d5b',
-  grass: '#4f9a3f',
-  clay: '#b5653b',
-  cement: '#9aa3ad',
-  concrete: '#9aa3ad',
-  asphalt: '#6b7280',
-  wood: '#c79a5b',
-  mat: '#d98b3a',
-  dirt: '#a07a52',
-  sand: '#d8c69a',
-};
-
-export function surfaceColor(lm: LandmarkLocal, fallback: string): string {
-  return (lm.surface && SURFACE_COLORS[lm.surface]) || fallback;
-}
+export { surfaceColor };
 
 /**
  * Flat ground layers are a few centimetres apart, far less than the depth buffer can

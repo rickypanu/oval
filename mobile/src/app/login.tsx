@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import Icon from '../components/ui/Icon';
 import { type ComponentRef, type Ref, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -65,7 +66,7 @@ export default function Login() {
             {mode === 'login' ? 'Your ground. Live.' : 'Sign up to run with everyone on the PU ground, live.'}
           </Text>
           {lastCrash() && (
-            <Text style={styles.crashNote}>Ovalo closed {STAGE_TEXT[lastCrash()!]} last time. If it keeps happening, please report it.</Text>
+            <Text style={styles.crashNote}>Ovalo closed {STAGE_TEXT[lastCrash()!]} last time. The details were sent automatically, so we can fix it.</Text>
           )}
 
           {mode === 'signup' && googleConfigured && (
@@ -217,7 +218,7 @@ function SignupForm({
           placeholderTextColor="#94a3b8"
         />
         {!!username && !localProblem && known && (
-          <Text style={[styles.badge, { color: known.ok ? '#16a34a' : '#dc2626' }]}>{known.ok ? '✓' : '✕'}</Text>
+          <View style={styles.badge}><Icon name={known.ok ? 'checkmark-circle' : 'close-circle'} size={20} color={known.ok ? '#16a34a' : '#dc2626'} /></View>
         )}
       </View>
       {localProblem ? (
@@ -315,7 +316,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     color: '#0f172a',
   },
-  badge: { position: 'absolute', right: 14, top: 19, fontSize: 18, fontWeight: '800' },
+  badge: { position: 'absolute', right: 14, top: 16 },
   hintBad: { color: '#dc2626', fontSize: 12, marginTop: 4, marginLeft: 4 },
   hintGood: { color: '#16a34a', fontSize: 12, marginTop: 4, marginLeft: 4 },
   show: { position: 'absolute', right: 14, top: 21 },

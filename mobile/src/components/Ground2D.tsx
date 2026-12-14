@@ -9,8 +9,8 @@ import Svg, { Circle, G, Line, Path, Polygon, Polyline, Text as SvgText } from '
 
 import { colorFor } from '../lib/colors';
 import { LINE_KINDS, footprintArea, labelOrder, rectFootprint } from '../lib/footprint';
-import { surfaceColor } from '../lib/landmarks3d';
-import { TRACK_SURFACE_COLORS, bounds, offsetLoop, ribbonEdges, trackEdges } from '../lib/trackGeometry';
+
+import { TRACK_SURFACE_COLORS, bounds, offsetLoop, ribbonEdges, surfaceColor, trackEdges } from '../lib/geometry2d';
 import type { GroundInfo, LandmarkLocal, LiveRunner } from '../lib/types';
 
 type P = [number, number];
@@ -29,7 +29,7 @@ const pts = (ps: P[]) => ps.map(([x, y]) => `${x.toFixed(2)},${(-y).toFixed(2)}`
 const ring = (outer: P[], inner: P[]) =>
   [outer, inner].map((loop) => `M${loop.map(([x, y]) => `${x.toFixed(2)},${(-y).toFixed(2)}`).join(' L')} Z`).join(' ');
 
-function Landmark2D({ lm }: { lm: LandmarkLocal }) {
+export function Landmark2D({ lm }: { lm: LandmarkLocal }) {
   const fill = surfaceColor(lm, KIND_FILL[lm.kind] ?? KIND_FILL.area);
   if (lm.kind === 'trees') {
     return (

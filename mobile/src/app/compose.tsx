@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import PhotoView from '../components/social/PhotoView';
+import Icon from '../components/ui/Icon';
 import { RunBlock, WorkoutBlock } from '../components/social/PostCard';
 import ShareCard from '../components/social/ShareCard';
 import { C, ui } from '../components/social/ui';
@@ -115,13 +116,13 @@ export default function Compose() {
             <View key={id}>
               <PhotoView id={id} style={styles.thumb} />
               <Pressable style={styles.remove} onPress={() => setPhotos((p) => p.filter((x) => x !== id))} hitSlop={8}>
-                <Text style={styles.removeText}>✕</Text>
+                <Icon name="close" size={14} color="#fff" />
               </Pressable>
             </View>
           ))}
           {photos.length < MAX_PHOTOS && (
             <Pressable style={[styles.thumb, styles.add]} onPress={addPhotos} disabled={!!uploading}>
-              {uploading ? <ActivityIndicator color={C.orange} /> : <><Text style={styles.addPlus}>＋</Text><Text style={styles.addText}>Photo</Text></>}
+              {uploading ? <ActivityIndicator color={C.orange} /> : <><Icon name="camera-outline" size={26} color={C.orange} /><Text style={styles.addText}>Photo</Text></>}
             </Pressable>
           )}
         </View>

@@ -3,6 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import Avatar from '../../components/social/Avatar';
+import Icon from '../../components/ui/Icon';
+
+const MEDAL = ['#E0A100', '#9AA4B8', '#C0773B'];
 import { C, ui } from '../../components/social/ui';
 import { api } from '../../lib/api';
 import { fmtWhen } from '../../lib/time';
@@ -82,10 +85,13 @@ export default function ChallengeScreen() {
         }
         renderItem={({ item }) => (
           <Pressable style={[styles.row, item.user.id === c.me?.user.id && styles.me]} onPress={() => router.push(`/user/${item.user.id}`)}>
-            <Text style={styles.rank}>{item.rank <= 3 ? ['🥇', '🥈', '🥉'][item.rank - 1] : item.rank}</Text>
+            {item.rank <= 3
+              ? <View style={styles.rankBox}><Icon name="medal" size={22} color={MEDAL[item.rank - 1]} /></View>
+              : <Text style={styles.rank}>{item.rank}</Text>}
             <Avatar user={item.user} size={30} />
             <Text style={styles.name} numberOfLines={1}>{item.user.name}</Text>
-            <Text style={styles.value}>{item.finished ? '🏁 ' : ''}{item.display}</Text>
+            {item.finished && <Icon name="flag" size={15} color={C.green} style={{ marginRight: 4 }} />}
+            <Text style={styles.value}>{item.display}</Text>
           </Pressable>
         )}
         ListEmptyComponent={<Text style={[ui.muted, { textAlign: 'center', margin: 16 }]}>No runs counted yet. Be the first!</Text>}
@@ -100,7 +106,8 @@ const styles = StyleSheet.create({
   rules: { color: C.text, marginVertical: 8, lineHeight: 20 },
   row: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: C.line },
   me: { borderColor: C.orange, borderWidth: 2 },
-  rank: { width: 34, fontSize: 17, fontWeight: '800', color: C.orange, textAlign: 'center' },
+  rank: { width: 34, fontSize: 16, fontWeight: '800', color: C.muted, textAlign: 'center' },
+  rankBox: { width: 34, alignItems: 'center' },
   name: { flex: 1, marginLeft: 10, fontSize: 15, color: C.text },
   value: { fontWeight: '800', color: C.ink },
 });

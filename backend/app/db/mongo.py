@@ -68,3 +68,6 @@ async def ensure_indexes(db, real: bool) -> None:
     await db.meetup_messages.create_index([("meetup_id", 1), ("_id", 1)])
     await db.challenges.create_index("ends_at")
     await db.email_codes.create_index([("user_id", 1), ("purpose", 1)], unique=True)
+    await db.ground_history.create_index([("saved_at", -1)])
+    await db.crash_reports.create_index([("at", -1)])
+    await db.crash_reports.create_index([("who", 1), ("at", -1)])

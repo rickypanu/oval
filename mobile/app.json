@@ -83,7 +83,19 @@
     "scheme": "ovalo",
     "extra": {
       "apiUrl": "https://oval-6q42.onrender.com",
-      "googleWebClientId": ""
+      "googleWebClientId": "",
+      "pushReady": false,
+      "firebaseProject": {},
+      "firebaseAndroidClient": false,
+      "router": {
+        "root": "./src/app",
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "eeeb2bcb-c807-48eb-a441-7b8affe78596"
+      }
     }
   }
 }

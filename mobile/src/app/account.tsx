@@ -48,7 +48,7 @@ function EmailCard() {
       <View style={styles.card}>
         {user.email && !editing && (
           <Text style={{ color: '#2d3748' }}>
-            {user.email}  {verified ? <Text style={{ color: '#16a34a', fontWeight: '700' }}>✓ verified</Text> : <Text style={{ color: '#d97706', fontWeight: '700' }}>not verified</Text>}
+            {user.email}  {verified ? <Text style={{ color: '#16a34a', fontWeight: '700' }}>verified</Text> : <Text style={{ color: '#d97706', fontWeight: '700' }}>not verified</Text>}
           </Text>
         )}
         {!verified && waiting && !showForm && (

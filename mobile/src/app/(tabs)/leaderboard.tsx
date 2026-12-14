@@ -3,7 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import Avatar from '../../components/social/Avatar';
+import Icon, { type IconName } from '../../components/ui/Icon';
+import Segmented from '../../components/ui/Segmented';
 import { C, ui } from '../../components/social/ui';
+import { colors, shadow } from '../../theme';
 import { api } from '../../lib/api';
 import { fmtDuration, fmtKm } from '../../lib/format';
 import { useAuth } from '../../lib/store';
@@ -17,11 +20,12 @@ const METRICS = [
   { key: 'pushups', label: 'Push-ups', fmt: (v: number) => `${v} reps` },
 ];
 type Seg = 'leaders' | 'challenges' | 'meetups';
-const SEGS: { key: Seg; label: string }[] = [
-  { key: 'leaders', label: 'Leaders' },
-  { key: 'challenges', label: 'Challenges' },
-  { key: 'meetups', label: 'Meetups' },
+const SEGS: { key: Seg; label: string; icon: IconName }[] = [
+  { key: 'leaders', label: 'Leaders', icon: 'podium-outline' },
+  { key: 'challenges', label: 'Challenges', icon: 'flag-outline' },
+  { key: 'meetups', label: 'Meetups', icon: 'people-outline' },
 ];
+const MEDAL = ['#E0A100', '#9AA4B8', '#C0773B'];
 
 /** Compete tab: weekly leaderboards, ground challenges and group-run meetups. */
 export default function CompeteScreen() {
@@ -31,11 +35,7 @@ export default function CompeteScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={styles.segs}>
-        {SEGS.map((s) => (
-          <Pressable key={s.key} onPress={() => setSeg(s.key)} style={[styles.seg, seg === s.key && styles.segOn]}>
-            <Text style={[styles.segText, seg === s.key && styles.segTextOn]}>{s.label}</Text>
-          </Pressable>
-        ))}
+        <Segmented value={seg} onChange={setSeg} items={SEGS} />
       </View>
       {seg === 'leaders' ? <Leaders /> : seg === 'challenges' ? <Challenges /> : <Meetups />}
     </View>
@@ -59,7 +59,10 @@ function Leaders() {
       ListHeaderComponent={
         <View>
           <Text style={ui.h1}>This week</Text>
-          <Text style={ui.muted}>✓ = verified with the step counter. Suspicious runs are left out.</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+            <Icon name="shield-checkmark" size={14} color={colors.green} />
+            <Text style={ui.muted}>Verified with the step counter. Suspicious runs are left out.</Text>
+          </View>
           <View style={styles.tabs}>
             {METRICS.map((m) => (
               <Pressable key={m.key} onPress={() => setMetric(m)} style={[ui.chip, metric.key === m.key && ui.chipOn]}>
@@ -71,8 +74,11 @@ function Leaders() {
       }
       renderItem={({ item }) => (
         <Pressable style={[styles.row, item.user_id === me?.id && styles.rowMe]} onPress={() => router.push(`/user/${item.user_id}`)}>
-          <Text style={styles.rank}>{item.rank}</Text>
-          <Text style={styles.name}>{item.name}{item.verified ? <Text style={styles.check}>  ✓</Text> : null}</Text>
+          {item.rank <= 3
+            ? <View style={styles.rankBox}><Icon name="medal" size={22} color={MEDAL[item.rank - 1]} /></View>
+            : <Text style={styles.rank}>{item.rank}</Text>}
+          <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+          {item.verified && <Icon name="shield-checkmark" size={15} color={colors.green} style={{ marginRight: 8 }} />}
           <Text style={styles.value}>{metric.fmt(item.value)}</Text>
         </Pressable>
       )}
@@ -102,7 +108,7 @@ function Challenges() {
         <View style={{ marginBottom: 10 }}>
           <View style={ui.row}>
             <Text style={[ui.h1, { flex: 1 }]}>Ground challenges</Text>
-            <Pressable style={[ui.btn, styles.small]} onPress={() => router.push('/challenge-new')}><Text style={ui.btnText}>＋ New</Text></Pressable>
+            <Pressable style={[ui.btn, styles.small]} onPress={() => router.push('/challenge-new')}><Icon name="add" size={18} color="#fff" /><Text style={ui.btnText}>New</Text></Pressable>
           </View>
           <Text style={ui.muted}>Only runs at the PU ground count. Flagged runs never count.</Text>
           {!!error && <Text style={ui.error}>{error}</Text>}
@@ -120,7 +126,7 @@ export function ChallengeCard({ c }: { c: Challenge }) {
     <Pressable style={ui.card} onPress={() => router.push(`/challenge/${c.id}`)}>
       <View style={ui.row}>
         <Text style={[styles.pill, c.state === 'live' ? styles.pillLive : c.state === 'ended' ? styles.pillEnded : null]}>
-          {c.state === 'live' ? '● LIVE' : c.state === 'upcoming' ? 'SOON' : 'ENDED'}
+          {c.state === 'live' ? 'LIVE' : c.state === 'upcoming' ? 'SOON' : 'ENDED'}
         </Text>
         <Text style={[ui.muted, { marginLeft: 8, flex: 1 }]} numberOfLines={1}>{c.kind_label}{c.target_km ? ` ${c.target_km} km` : ''} · {c.track_name}</Text>
       </View>
@@ -129,12 +135,12 @@ export function ChallengeCard({ c }: { c: Challenge }) {
       <View style={[ui.row, { marginTop: 10 }]}>
         {c.leader ? (
           <>
-            <Text style={{ fontSize: 16 }}>🥇</Text>
+            <Icon name="medal" size={18} color={MEDAL[0]} />
             <Avatar user={c.leader.user} size={24} />
             <Text style={[styles.leader, { flex: 1 }]} numberOfLines={1}>{c.leader.user.name} · {c.leader.display}</Text>
           </>
         ) : <Text style={[ui.muted, { flex: 1 }]}>No one on the board yet</Text>}
-        {c.me ? <Text style={styles.mine}>You: #{c.me.rank}</Text> : !c.joined ? <Text style={styles.join}>Join →</Text> : null}
+        {c.me ? <Text style={styles.mine}>You: #{c.me.rank}</Text> : !c.joined ? <View style={styles.joinBox}><Text style={styles.join}>Join</Text><Icon name="arrow-forward" size={15} color={colors.blue} /></View> : null}
       </View>
     </Pressable>
   );
@@ -161,7 +167,7 @@ function Meetups() {
         <View style={{ marginBottom: 10 }}>
           <View style={ui.row}>
             <Text style={[ui.h1, { flex: 1 }]}>Run together</Text>
-            <Pressable style={[ui.btn, styles.small]} onPress={() => router.push('/meetup-new')}><Text style={ui.btnText}>＋ Plan</Text></Pressable>
+            <Pressable style={[ui.btn, styles.small]} onPress={() => router.push('/meetup-new')}><Icon name="add" size={18} color="#fff" /><Text style={ui.btnText}>Plan</Text></Pressable>
           </View>
           <Text style={ui.muted}>Plan a group run at the ground. Everyone going gets a reminder 30 min before.</Text>
           {!!error && <Text style={ui.error}>{error}</Text>}
@@ -184,23 +190,27 @@ function MeetupCard({ m }: { m: Meetup }) {
       <View style={[ui.row, { marginTop: 10 }]}>
         {m.going.slice(0, 5).map((u, i) => <View key={u.id} style={{ marginLeft: i ? -8 : 0 }}><Avatar user={u} size={26} /></View>)}
         <Text style={[ui.muted, { marginLeft: 8, flex: 1 }]}>{m.going.length} going{m.maybe.length ? ` · ${m.maybe.length} maybe` : ''}</Text>
-        {m.my_rsvp && <Text style={styles.mine}>{m.my_rsvp === 'going' ? '✓ Going' : 'Maybe'}</Text>}
-        {m.messages > 0 && <Text style={[ui.muted, { marginLeft: 10 }]}>💬 {m.messages}</Text>}
+        {m.my_rsvp && (
+          <View style={styles.rsvp}>
+            {m.my_rsvp === 'going' && <Icon name="checkmark-circle" size={15} color={colors.orange} />}
+            <Text style={styles.mine}>{m.my_rsvp === 'going' ? 'Going' : 'Maybe'}</Text>
+          </View>
+        )}
+        {m.messages > 0 && (
+          <View style={[styles.rsvp, { marginLeft: 10 }]}><Icon name="chatbubble-outline" size={14} color={colors.muted} /><Text style={ui.muted}>{m.messages}</Text></View>
+        )}
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  segs: { flexDirection: 'row', backgroundColor: '#fff', padding: 6, gap: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-  seg: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
-  segOn: { backgroundColor: C.ink },
-  segText: { color: C.ink, fontWeight: '700' },
-  segTextOn: { color: '#fff' },
+  segs: { backgroundColor: '#fff', paddingHorizontal: 12, paddingBottom: 10, paddingTop: 2 },
   tabs: { flexDirection: 'row', gap: 6, marginVertical: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: C.line },
-  rowMe: { borderColor: '#E4572E', borderWidth: 2 },
-  rank: { width: 32, fontSize: 18, fontWeight: '800', color: '#E4572E' },
+  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 8, ...shadow.sm },
+  rowMe: { borderColor: colors.orange, borderWidth: 2 },
+  rank: { width: 32, fontSize: 16, fontWeight: '800', color: colors.muted },
+  rankBox: { width: 32 },
   name: { flex: 1, fontSize: 16, color: C.text },
   check: { color: C.green, fontWeight: '800' },
   value: { fontSize: 16, fontWeight: '700', color: C.ink },
@@ -211,5 +221,7 @@ const styles = StyleSheet.create({
   leader: { marginLeft: 6, fontWeight: '700', color: C.ink },
   mine: { color: C.orange, fontWeight: '800' },
   join: { color: C.blue, fontWeight: '800' },
+  joinBox: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  rsvp: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   when: { color: C.orange, fontWeight: '800', fontSize: 12 },
 });

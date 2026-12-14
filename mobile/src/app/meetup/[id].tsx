@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import Avatar from '../../components/social/Avatar';
+import Icon from '../../components/ui/Icon';
 import Sheet from '../../components/social/Sheet';
 import { C, REPORT_REASONS, ui } from '../../components/social/ui';
 import { api } from '../../lib/api';
@@ -80,7 +81,8 @@ export default function MeetupScreen() {
         {!m.cancelled && (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             <Pressable style={[m.my_rsvp === 'going' ? ui.btn : ui.btnGhost, { flex: 1 }]} onPress={() => rsvp('going')} disabled={busy || m.is_host}>
-              <Text style={m.my_rsvp === 'going' ? ui.btnText : ui.btnGhostText}>{m.my_rsvp === 'going' ? '✓ Going' : 'Going'}</Text>
+              <Icon name={m.my_rsvp === 'going' ? 'checkmark-circle' : 'checkmark-circle-outline'} size={18} color={m.my_rsvp === 'going' ? '#fff' : C.ink} />
+              <Text style={m.my_rsvp === 'going' ? ui.btnText : ui.btnGhostText}>Going</Text>
             </Pressable>
             {!m.is_host && (
               <Pressable style={[m.my_rsvp === 'maybe' ? ui.btn : ui.btnGhost, { flex: 1 }]} onPress={() => rsvp('maybe')} disabled={busy}>
@@ -131,13 +133,13 @@ export default function MeetupScreen() {
             </View>
           </Pressable>
         )}
-        ListEmptyComponent={inChat ? <Text style={ui.muted}>No messages yet. Say hi 👋</Text> : undefined}
+        ListEmptyComponent={inChat ? <Text style={ui.muted}>No messages yet. Say hi!</Text> : undefined}
       />
       {inChat && (
         <View style={styles.bar}>
           <TextInput style={[ui.input, { flex: 1 }]} value={text} onChangeText={setText} placeholder="Message the group…" maxLength={500} onSubmitEditing={send} returnKeyType="send" />
           <Pressable onPress={send} style={[styles.send, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()}>
-            <Text style={styles.sendText}>Send</Text>
+            <Icon name="send" size={18} color="#fff" />
           </Pressable>
         </View>
       )}

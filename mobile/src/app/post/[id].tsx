@@ -3,6 +3,7 @@ import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'rea
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import Avatar from '../../components/social/Avatar';
+import Icon from '../../components/ui/Icon';
 import MentionText from '../../components/social/MentionText';
 import PostCard from '../../components/social/PostCard';
 import Sheet from '../../components/social/Sheet';
@@ -83,7 +84,7 @@ export default function PostScreen() {
         <MentionText text={c.text} style={styles.cText} />
         <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
           <Pressable onPress={() => reply(c)} hitSlop={6}><Text style={styles.cAct}>Reply</Text></Pressable>
-          <Pressable onPress={() => setMenuFor(c)} hitSlop={6}><Text style={styles.cAct}>⋯</Text></Pressable>
+          <Pressable onPress={() => setMenuFor(c)} hitSlop={6} accessibilityLabel="More"><Icon name="ellipsis-horizontal" size={16} color={C.muted} /></Pressable>
         </View>
       </View>
     </Pressable>
@@ -118,7 +119,7 @@ export default function PostScreen() {
       {replyTo && (
         <View style={styles.replying}>
           <Text style={ui.muted} numberOfLines={1}>Replying to {replyTo.user?.name ?? 'comment'}</Text>
-          <Pressable onPress={() => setReplyTo(null)} hitSlop={8}><Text style={styles.cAct}>✕</Text></Pressable>
+          <Pressable onPress={() => setReplyTo(null)} hitSlop={8} accessibilityLabel="Cancel reply"><Icon name="close" size={18} color={C.muted} /></Pressable>
         </View>
       )}
       <View style={styles.bar}>
@@ -132,7 +133,7 @@ export default function PostScreen() {
           maxLength={500}
         />
         <Pressable onPress={send} disabled={sending || !text.trim()} style={[styles.send, (!text.trim() || sending) && { opacity: 0.4 }]}>
-          {sending ? <ActivityIndicator color="#fff" /> : <Text style={styles.sendText}>Send</Text>}
+          {sending ? <ActivityIndicator color="#fff" /> : <><Icon name="send" size={16} color="#fff" /><Text style={styles.sendText}>Send</Text></>}
         </Pressable>
       </View>
 
@@ -175,6 +176,6 @@ const styles = StyleSheet.create({
   cAct: { color: C.muted, fontWeight: '700', fontSize: 12 },
   replying: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 6, backgroundColor: C.soft },
   bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 10, backgroundColor: '#fff', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
-  send: { backgroundColor: C.orange, borderRadius: 12, paddingHorizontal: 16, height: 44, justifyContent: 'center' },
+  send: { backgroundColor: C.orange, borderRadius: 14, paddingHorizontal: 14, height: 44, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', gap: 6 },
   sendText: { color: '#fff', fontWeight: '800' },
 });

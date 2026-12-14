@@ -2,13 +2,20 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import Icon, { type IconName } from '../../components/ui/Icon';
 import { api } from '../../lib/api';
 import { CAMERA_EXERCISES } from '../../lib/reps/counter';
 import type { Workout } from '../../lib/types';
+import { colors, radius, shadow, type as T } from '../../theme';
 
 const TYPES = [...CAMERA_EXERCISES, 'skipping', 'football', 'stretching'];
 const CAMERA_TYPES = new Set<string>(CAMERA_EXERCISES);
 const label = (t: string) => t.replace(/_/g, ' ');
+const ICONS: Record<string, IconName> = {
+  pushups: 'body-outline', squats: 'accessibility-outline', situps: 'fitness-outline', jumping_jacks: 'walk-outline',
+  plank: 'remove-outline', lunges: 'walk-outline', burpees: 'flash-outline', pullups: 'barbell-outline',
+  skipping: 'infinite-outline', football: 'football-outline', stretching: 'leaf-outline',
+};
 
 export default function LogScreen() {
   const [type, setType] = useState('pushups');
@@ -51,73 +58,104 @@ export default function LogScreen() {
 
   return (
     <FlatList
+      style={{ backgroundColor: colors.bg }}
       data={feed}
       keyExtractor={(w) => w.id}
       contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <View>
-          <Text style={styles.h1}>Log a workout</Text>
-          <View style={styles.chips}>
-            {[...TYPES, 'other'].map((t) => (
-              <Pressable key={t} onPress={() => setType(t)} style={[styles.chip, type === t && styles.chipOn]}>
-                <Text style={[styles.chipText, type === t && styles.chipTextOn]}>{label(t)}</Text>
-              </Pressable>
-            ))}
-          </View>
-          {type === 'other' && (
-            <TextInput style={styles.input} value={custom} onChangeText={setCustom} placeholder="e.g. badminton" maxLength={30} />
-          )}
-          <View style={styles.row}>
-            <TextInput style={[styles.input, styles.flex]} value={reps} onChangeText={setReps} placeholder="Reps" keyboardType="number-pad" />
-            <TextInput style={[styles.input, styles.flex]} value={sets} onChangeText={setSets} placeholder="Sets" keyboardType="number-pad" />
-            <TextInput style={[styles.input, styles.flex]} value={minutes} onChangeText={setMinutes} placeholder="Minutes" keyboardType="decimal-pad" />
-          </View>
-          {error && <Text style={styles.error}>{error}</Text>}
-          <View style={styles.row}>
-            <Pressable style={[styles.btn, styles.flex]} onPress={save}>
-              <Text style={styles.btnText}>Save</Text>
-            </Pressable>
-            {CAMERA_TYPES.has(type) && (
-              <Pressable
-                style={[styles.btn, styles.flex, styles.camBtn]}
-                onPress={() => router.push({ pathname: '/camera', params: { exercise: type } })}
-              >
-                <Text style={styles.btnText}>Count with camera</Text>
-              </Pressable>
+          <View style={[styles.card, shadow.sm]}>
+            <Text style={T.tiny}>Exercise</Text>
+            <View style={styles.chips}>
+              {[...TYPES, 'other'].map((t) => {
+                const on = type === t;
+                return (
+                  <Pressable key={t} onPress={() => setType(t)} style={[styles.chip, on && styles.chipOn]}>
+                    <Icon name={ICONS[t] ?? 'ellipsis-horizontal-circle-outline'} size={16} color={on ? colors.white : colors.navy} />
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{label(t)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {type === 'other' && (
+              <TextInput style={styles.input} value={custom} onChangeText={setCustom} placeholder="e.g. badminton" maxLength={30} placeholderTextColor={colors.faint} />
             )}
+            <View style={styles.row}>
+              <Field label="Reps" value={reps} onChange={setReps} kb="number-pad" />
+              <Field label="Sets" value={sets} onChange={setSets} kb="number-pad" />
+              <Field label="Minutes" value={minutes} onChange={setMinutes} kb="decimal-pad" />
+            </View>
+            {error && <Text style={styles.error}>{error}</Text>}
+            <Pressable style={[styles.btn, shadow.sm]} onPress={save}>
+              <Icon name="checkmark" size={19} color={colors.white} />
+              <Text style={styles.btnText}>Save workout</Text>
+            </Pressable>
           </View>
-          <Text style={styles.h2}>On the ground today</Text>
+          {CAMERA_TYPES.has(type) && (
+            <Pressable style={[styles.cam, shadow.md]} onPress={() => router.push({ pathname: '/camera', params: { exercise: type } })}>
+              <View style={styles.camIcon}><Icon name="videocam" size={22} color={colors.white} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.camTitle}>Count {label(type)} with the camera</Text>
+                <Text style={styles.camSub}>Reps and form are counted for you, and get the camera badge.</Text>
+              </View>
+              <Icon name="chevron-forward" size={20} color="#AFC0DC" />
+            </Pressable>
+          )}
+          <Text style={[T.tiny, { marginTop: 24, marginBottom: 8, marginLeft: 4 }]}>On the ground today</Text>
         </View>
       }
       renderItem={({ item }) => (
-        <View style={styles.item}>
-          <Text style={styles.itemTitle}>{item.name} · {label(item.type)}{item.source === 'camera' ? ' (camera counted)' : ''}{item.form_score != null ? ` · form ${item.form_score}` : ''}</Text>
-          <Text style={styles.muted}>
-            {[item.reps && `${item.reps} reps`, item.sets && `${item.sets} sets`, item.duration_min && `${item.duration_min} min`].filter(Boolean).join(' · ')}
-          </Text>
+        <View style={[styles.item, shadow.sm]}>
+          <View style={styles.itemIcon}><Icon name={ICONS[item.type] ?? 'fitness-outline'} size={18} color={colors.orange} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.itemTitle}>{item.name} · {label(item.type)}</Text>
+            <Text style={T.small}>
+              {[item.reps && `${item.reps} reps`, item.sets && `${item.sets} sets`, item.duration_min && `${item.duration_min} min`, item.form_score != null && `form ${item.form_score}%`].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          {item.source === 'camera' && <View style={styles.camTag}><Icon name="videocam" size={12} color={colors.green} /></View>}
         </View>
       )}
-      ListEmptyComponent={<Text style={styles.muted}>No workouts yet. Be the first!</Text>}
+      ListEmptyComponent={
+        <View style={{ alignItems: 'center', padding: 24, gap: 8 }}>
+          <Icon name="barbell-outline" size={28} color={colors.faint} />
+          <Text style={T.small}>No workouts yet today. Be the first!</Text>
+        </View>
+      }
     />
   );
 }
 
+function Field({ label: l, value, onChange, kb }: { label: string; value: string; onChange: (v: string) => void; kb: 'number-pad' | 'decimal-pad' }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text style={styles.fieldLabel}>{l}</Text>
+      <TextInput style={styles.field} value={value} onChangeText={onChange} keyboardType={kb} placeholder="0" placeholderTextColor={colors.faint} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  h1: { fontSize: 22, fontWeight: '800', color: '#1d3557' },
-  h2: { fontSize: 17, fontWeight: '700', color: '#1d3557', marginTop: 26, marginBottom: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: '#edf2f7' },
-  chipOn: { backgroundColor: '#1d3557' },
-  chipText: { color: '#1d3557' },
-  chipTextOn: { color: '#fff' },
-  row: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  flex: { flex: 1 },
-  input: { backgroundColor: '#fff', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: '#d9e0ea', marginTop: 10 },
-  error: { color: '#c0392b', marginTop: 8 },
-  btn: { backgroundColor: '#E4572E', borderRadius: 12, padding: 14, alignItems: 'center', marginTop: 4 },
-  camBtn: { backgroundColor: '#17BEBB' },
-  btnText: { color: '#fff', fontWeight: '700' },
-  item: { backgroundColor: '#fff', borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: '#e2e8f0' },
-  itemTitle: { fontWeight: '600', color: '#2d3748' },
-  muted: { color: '#718096', marginTop: 2 },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.soft },
+  chipOn: { backgroundColor: colors.navy },
+  chipText: { color: colors.navy, fontWeight: '700', textTransform: 'capitalize' },
+  chipTextOn: { color: colors.white },
+  row: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  fieldLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, marginBottom: 4 },
+  field: { backgroundColor: colors.soft, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 10, fontSize: 18, fontWeight: '800', color: colors.ink },
+  input: { backgroundColor: colors.soft, borderRadius: radius.sm, padding: 12, marginTop: 10, color: colors.ink },
+  error: { color: colors.red, marginTop: 10 },
+  btn: { flexDirection: 'row', gap: 8, backgroundColor: colors.orange, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  btnText: { color: colors.white, fontWeight: '800', fontSize: 16 },
+  cam: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.navy, borderRadius: radius.lg, padding: 14, marginTop: 12 },
+  camIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center' },
+  camTitle: { color: colors.white, fontWeight: '800', fontSize: 15, textTransform: 'none' },
+  camSub: { color: '#AFC0DC', fontSize: 12.5, marginTop: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 12, marginBottom: 8 },
+  itemIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.orangeSoft, alignItems: 'center', justifyContent: 'center' },
+  itemTitle: { fontWeight: '700', color: colors.ink, textTransform: 'capitalize' },
+  camTag: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
 });

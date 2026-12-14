@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Avatar from '../../components/social/Avatar';
+import Icon from '../../components/ui/Icon';
 import PostCard from '../../components/social/PostCard';
 import Sheet from '../../components/social/Sheet';
 import { C, REPORT_REASONS, ui } from '../../components/social/ui';
@@ -83,9 +84,10 @@ export default function UserScreen() {
             ) : (
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
                 <Pressable style={[p.i_follow ? ui.btnGhost : ui.btn, { flex: 1 }]} onPress={follow} disabled={busy}>
+                  <Icon name={p.i_follow ? 'checkmark' : 'person-add'} size={17} color={p.i_follow ? C.ink : '#fff'} />
                   <Text style={p.i_follow ? ui.btnGhostText : ui.btnText}>{p.i_follow ? 'Following' : p.follows_me ? 'Follow back' : 'Follow'}</Text>
                 </Pressable>
-                <Pressable style={[ui.btnGhost, { paddingHorizontal: 16 }]} onPress={() => setMenu('main')}><Text style={ui.btnGhostText}>⋯</Text></Pressable>
+                <Pressable style={[ui.btnGhost, { paddingHorizontal: 16 }]} onPress={() => setMenu('main')} accessibilityLabel="More"><Icon name="ellipsis-horizontal" size={20} color={C.ink} /></Pressable>
               </View>
             )}
           </View>

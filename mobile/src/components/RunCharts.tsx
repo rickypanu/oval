@@ -3,7 +3,7 @@ import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Polygon, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
 import { fmtDuration } from '../lib/format';
-import { TRACK_SURFACE_COLORS, offsetLoop, trackEdges } from '../lib/trackGeometry';
+import { TRACK_SURFACE_COLORS, offsetLoop, trackEdges } from '../lib/geometry2d';
 import type { PacePoint, Split, Track } from '../lib/types';
 
 const INK = '#1d3557';

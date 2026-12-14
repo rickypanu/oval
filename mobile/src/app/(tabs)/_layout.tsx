@@ -1,10 +1,20 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
-import { AppState, type ColorValue, Text } from 'react-native';
+import { AppState, type ColorValue, StyleSheet, View } from 'react-native';
 
+import Icon, { type IconName } from '../../components/ui/Icon';
 import { useSocial } from '../../lib/socialStore';
+import { colors, shadow } from '../../theme';
 
-const icon = (glyph: string) => ({ color }: { color: ColorValue }) => <Text style={{ color, fontSize: 18 }}>{glyph}</Text>;
+const tab = (on: IconName, off: IconName) => ({ color, focused }: { color: ColorValue; focused: boolean }) =>
+  <Icon name={focused ? on : off} size={23} color={color} />;
+
+/** The Run tab: a raised orange button in the middle of the bar. */
+const runIcon = ({ focused }: { focused: boolean }) => (
+  <View style={[styles.run, shadow.md, focused && styles.runOn]}>
+    <Icon name="play" size={22} color={colors.white} style={{ marginLeft: 2 }} />
+  </View>
+);
 
 export default function TabsLayout() {
   const { unread, refresh } = useSocial();
@@ -18,16 +28,37 @@ export default function TabsLayout() {
   }, [refresh]);
 
   return (
-    <Tabs screenOptions={{ tabBarActiveTintColor: '#E4572E', headerTitleStyle: { fontWeight: '700' } }}>
-      <Tabs.Screen name="index" options={{ title: 'Ground', tabBarIcon: icon('◎') }} />
+    <Tabs
+      screenOptions={{
+        tabBarActiveTintColor: colors.orange,
+        tabBarInactiveTintColor: colors.faint,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
+        tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line, height: 64, paddingTop: 6, paddingBottom: 8 },
+        headerStyle: { backgroundColor: colors.white },
+        headerShadowVisible: false,
+        headerTitleStyle: { fontWeight: '800', fontSize: 20, color: colors.ink },
+        headerTitleAlign: 'left',
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: 'Ground', headerShown: false, tabBarIcon: tab('map', 'map-outline') }} />
       <Tabs.Screen
         name="feed"
-        options={{ title: 'Feed', headerShown: false, tabBarIcon: icon('▦'), tabBarBadge: unread > 0 ? (unread > 99 ? '99+' : unread) : undefined }}
+        options={{
+          title: 'Feed', headerShown: false, tabBarIcon: tab('newspaper', 'newspaper-outline'),
+          tabBarBadge: unread > 0 ? (unread > 99 ? '99+' : unread) : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.red, fontSize: 10, fontWeight: '800' },
+        }}
       />
-      <Tabs.Screen name="run" options={{ title: 'Run', tabBarIcon: icon('▶') }} />
-      <Tabs.Screen name="log" options={{ title: 'Workouts', tabBarIcon: icon('✚') }} />
-      <Tabs.Screen name="leaderboard" options={{ title: 'Compete', tabBarIcon: icon('★') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Me', tabBarIcon: icon('●') }} />
+      <Tabs.Screen name="run" options={{ title: 'Run', headerShown: false, tabBarIcon: runIcon, tabBarActiveTintColor: colors.orange }} />
+      <Tabs.Screen name="log" options={{ title: 'Workouts', tabBarIcon: tab('barbell', 'barbell-outline') }} />
+      <Tabs.Screen name="leaderboard" options={{ title: 'Compete', tabBarIcon: tab('trophy', 'trophy-outline') }} />
+      <Tabs.Screen name="profile" options={{ title: 'Me', headerShown: false, tabBarIcon: tab('person-circle', 'person-circle-outline') }} />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  run: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center',
+    marginTop: -14, borderWidth: 3, borderColor: colors.white },
+  runOn: { backgroundColor: colors.navy },
+});

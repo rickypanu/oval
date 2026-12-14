@@ -30,8 +30,25 @@ def _admin(x_admin_key: str = Header(...)) -> None:
         raise HTTPException(403, "wrong admin key")
 
 
-async def _save(app, cfg: GroundConfig) -> Ground:
+HISTORY_KEEP = 40
+
+
+async def remember(app, note: str) -> None:
+    """Keep the ground as it is now, so the change about to be made can be undone."""
+    cur: GroundConfig = app.state.ground.cfg
+    db = app.state.db
+    await db.ground_history.insert_one({"version": cur.version, "saved_at": utcnow(), "note": note,
+                                        "cfg": cur.model_dump()})
+    old = await db.ground_history.find({}, {"_id": 1}).sort("saved_at", -1).skip(HISTORY_KEEP).to_list(None)
+    if old:
+        await db.ground_history.delete_many({"_id": {"$in": [d["_id"] for d in old]}})
+
+
+async def _save(app, cfg: GroundConfig, note: str = "change", keep_history: bool = True) -> Ground:
     """Persist a new ground config and switch every worker to it."""
+    if keep_history:
+        await remember(app, note)
+    cfg.version = app.state.ground.cfg.version + 1
     ground = Ground(cfg)
     await app.state.db.ground_config.replace_one({"_id": "main"}, {"_id": "main", **cfg.model_dump()}, upsert=True)
     app.state.ground = ground
@@ -65,7 +82,7 @@ async def calibrate(body: Calibration, request: Request, x_admin_key: str = Head
         match.kind = "polyline"
         match.points_latlng = body.points
         match.smooth_window = 5          # a GPS walk is noisy: smooth it
-    return (await _save(app, cfg)).to_dict()
+    return (await _save(app, cfg, f"calibration walk: {body.track_id}")).to_dict()
 
 
 _DEFAULT_CFG: GroundConfig | None = None
@@ -111,15 +128,18 @@ async def import_kml_file(request: Request, keep_satellite: bool = True):
         cfg, report = import_kml(data, base=current)
     except KmlError as exc:
         raise HTTPException(422, str(exc)) from exc
-    ground = await _save(request.app, cfg)
+    ground = await _save(request.app, cfg, "Google Earth import")
     return {"report": report.to_dict(), "ground": ground.to_dict()}
 
 
 @router.post("/reset", dependencies=[Depends(_admin)])
 async def reset_ground(request: Request):
-    """Go back to the default ground (forget calibrations, landmarks and imports)."""
+    """Go back to the default ground (forget calibrations, landmarks and imports). Can be undone."""
+    await remember(request.app, "reset to the default ground")
     await request.app.state.db.ground_config.delete_one({"_id": "main"})
-    ground = Ground(default_ground_config())
+    cfg = default_ground_config()
+    cfg.version = request.app.state.ground.cfg.version + 1
+    ground = Ground(cfg)
     request.app.state.ground = ground
     request.app.state.hub.ground = ground
     await request.app.state.hub.backend.bump_ground_version()
@@ -153,7 +173,7 @@ async def fit_landmark(body: WalkFit):
 async def add_landmark(body: Landmark, request: Request):
     cfg = request.app.state.ground.cfg.model_copy(deep=True)
     cfg.landmarks = [lm for lm in cfg.landmarks if lm.id != body.id] + [body]
-    return (await _save(request.app, cfg)).to_dict()
+    return (await _save(request.app, cfg, f"added {body.name}")).to_dict()
 
 
 @router.post("/landmarks/bulk", dependencies=[Depends(_admin)])
@@ -161,7 +181,7 @@ async def add_landmarks(body: list[Landmark], request: Request, replace: bool = 
     """Used by scripts/import_osm.py."""
     cfg = request.app.state.ground.cfg.model_copy(deep=True)
     cfg.landmarks = list(body) if replace else cfg.landmarks + list(body)
-    return (await _save(request.app, cfg)).to_dict()
+    return (await _save(request.app, cfg, "bulk landmark import")).to_dict()
 
 
 @router.delete("/landmarks/{landmark_id}", dependencies=[Depends(_admin)])
@@ -171,7 +191,7 @@ async def delete_landmark(landmark_id: str, request: Request):
     cfg.landmarks = [lm for lm in cfg.landmarks if lm.id != landmark_id]
     if len(cfg.landmarks) == before:
         raise HTTPException(404, "landmark not found")
-    return (await _save(request.app, cfg)).to_dict()
+    return (await _save(request.app, cfg, "deleted a landmark")).to_dict()
 
 
 @router.put("/surface", dependencies=[Depends(_admin)])
@@ -181,7 +201,7 @@ async def set_surface(body: SurfaceIn, request: Request):
     for t in cfg.tracks:
         if t.id == "track400":
             t.surface = body.track_surface        # the main oval follows the picker
-    return (await _save(request.app, cfg)).to_dict()
+    return (await _save(request.app, cfg, "track surface")).to_dict()
 
 
 # ------------------------------------------------------------------ satellite texture

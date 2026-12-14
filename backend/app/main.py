@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 import asyncio
 
-from .api import account_email, auth, challenges, ground, insights, live, meetups, posts, runs, social, workouts
+from .api import account_email, auth, challenges, diag, ground, ground_edit, insights, live, meetups, posts, runs, social, workouts
 from .ml.coach import gemini
 from .live.backends import MemoryLive, RedisLive
 from .core.config import get_settings
@@ -56,6 +56,8 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.include_router(auth.router)
 app.include_router(auth.me_router)
 app.include_router(ground.router)
+app.include_router(ground_edit.router)
+app.include_router(diag.router)
 app.include_router(runs.router)
 app.include_router(runs.admin_router)
 app.include_router(workouts.router)
@@ -70,7 +72,7 @@ app.include_router(challenges.router)
 app.include_router(account_email.router)
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 async def health():
     """Ping this every 10 min (cron-job.org) so Render's free instance never sleeps."""
     return {"ok": True}

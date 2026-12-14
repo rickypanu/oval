@@ -5,6 +5,7 @@ import { Dimensions, Modal, Pressable, ScrollView, StyleSheet, Text, View } from
 import { fmtAgo } from '../../lib/time';
 import type { Story } from '../../lib/types';
 import Avatar from './Avatar';
+import Icon from '../ui/Icon';
 import MentionText from './MentionText';
 import PhotoView from './PhotoView';
 import { RunBlock, WorkoutBlock } from './PostCard';
@@ -102,10 +103,10 @@ function StoryViewer({ stories, start, onClose }: { stories: Story[]; start: num
           </Pressable>
           {story.live && (
             <Pressable style={styles.watch} onPress={() => { onClose(); router.navigate({ pathname: '/', params: { follow: story.user.id, t: String(Date.now()) } }); }}>
-              <Text style={styles.watchText}>● Watch live</Text>
+              <View style={styles.liveDotW} /><Text style={styles.watchText}>Watch live</Text>
             </Pressable>
           )}
-          <Pressable onPress={onClose} hitSlop={14}><Text style={styles.close}>✕</Text></Pressable>
+          <Pressable onPress={onClose} hitSlop={14} accessibilityLabel="Close"><Icon name="close" size={26} color="#fff" /></Pressable>
         </View>
 
         <View style={styles.body}>
@@ -144,7 +145,8 @@ const styles = StyleSheet.create({
   vHead: { flexDirection: 'row', alignItems: 'center', padding: 12, zIndex: 3 },
   vName: { color: '#fff', fontWeight: '800', marginLeft: 10 },
   vAgo: { color: '#a0aec0', marginLeft: 8, fontSize: 12 },
-  watch: { backgroundColor: C.red, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, marginRight: 14 },
+  watch: { backgroundColor: C.red, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, marginRight: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveDotW: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },
   watchText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   close: { color: '#fff', fontSize: 22 },
   body: { flex: 1, justifyContent: 'center' },

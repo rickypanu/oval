@@ -8,6 +8,8 @@ import { confirmBlock, sendReport } from '../../lib/moderation';
 import { fmtAgo } from '../../lib/time';
 import type { Post, ReactionType, RunPostSnapshot, WorkoutSnapshot } from '../../lib/types';
 import Avatar from './Avatar';
+import Icon from '../ui/Icon';
+import { shadow } from '../../theme';
 import MentionText from './MentionText';
 import PhotoView from './PhotoView';
 import RunMap from './RunMap';
@@ -91,7 +93,7 @@ export default function PostCard({ post, onChange, onRemoved, full = false }: {
             <Text style={styles.sub}>{p.user?.username ? `@${p.user.username} · ` : ''}{fmtAgo(p.created_at)}{p.edited ? ' · edited' : ''}</Text>
           </View>
         </Pressable>
-        <Pressable onPress={() => setMenu('main')} hitSlop={12} style={styles.more}><Text style={styles.moreText}>⋯</Text></Pressable>
+        <Pressable onPress={() => setMenu('main')} hitSlop={12} style={styles.more} accessibilityLabel="More"><Icon name="ellipsis-horizontal" size={20} color={C.muted} /></Pressable>
       </View>
 
       {p.hidden && <Text style={styles.hidden}>Hidden while the ground admin checks a report. Only you can see it.</Text>}
@@ -110,17 +112,18 @@ export default function PostCard({ post, onChange, onRemoved, full = false }: {
       {!!p.caption && <MentionText text={p.caption} style={styles.caption} numberOfLines={full ? undefined : 4} />}
 
       <View style={styles.actions}>
-        <Pressable onPress={() => react(p.my_reaction ?? 'like')} onLongPress={() => setPicker(true)} delayLongPress={250} style={styles.action} hitSlop={6}>
-          <Text style={styles.actionEmoji}>{myEmoji ?? '🤍'}</Text>
+        <Pressable onPress={() => react(p.my_reaction ?? 'like')} onLongPress={() => setPicker(true)} delayLongPress={250} style={styles.action} hitSlop={6}
+          accessibilityLabel={p.my_reaction ? 'Remove reaction' : 'Like'} accessibilityRole="button">
+          {myEmoji ? <Text style={styles.actionEmoji}>{myEmoji}</Text> : <Icon name="heart-outline" size={25} color={C.ink} />}
           <Text style={[styles.actionText, !!p.my_reaction && { color: C.orange }]}>{p.total_reactions || ''}</Text>
         </Pressable>
-        <Pressable onPress={() => router.push(`/post/${p.id}`)} style={styles.action} hitSlop={6}>
-          <Text style={styles.actionEmoji}>💬</Text>
+        <Pressable onPress={() => router.push(`/post/${p.id}`)} style={styles.action} hitSlop={6} accessibilityLabel="Comments">
+          <Icon name="chatbubble-outline" size={23} color={C.ink} />
           <Text style={styles.actionText}>{p.comments || ''}</Text>
         </Pressable>
         {p.kind !== 'text' && (
           <Pressable onPress={() => setShare(true)} style={styles.action} hitSlop={6}>
-            <Text style={styles.actionEmoji}>📤</Text>
+            <Icon name="paper-plane-outline" size={23} color={C.ink} />
           </Pressable>
         )}
         <View style={{ flex: 1 }} />
@@ -169,8 +172,9 @@ export function RunBlock({ s, verified }: { s: RunPostSnapshot; verified: boolea
       </View>
       <View style={styles.mapWrap}>
         <RunMap path={s.path} height={210} />
-        {verified ? <Text style={[styles.badge, styles.badgeOk]}>✓ Verified at PU ground</Text>
-          : <Text style={[styles.badge, styles.badgeGps]}>GPS only</Text>}
+        {verified
+          ? <View style={[styles.badge, styles.badgeOk]}><Icon name="shield-checkmark" size={13} color={C.green} /><Text style={[styles.badgeText, { color: C.green }]}>Verified at PU ground</Text></View>
+          : <View style={[styles.badge, styles.badgeGps]}><Icon name="navigate-outline" size={12} color={C.muted} /><Text style={styles.badgeText}>GPS only</Text></View>}
       </View>
     </View>
   );
@@ -187,7 +191,11 @@ export function WorkoutBlock({ s, verified }: { s: WorkoutSnapshot; verified: bo
         {s.sets ? <Stat label="Sets" value={String(s.sets)} light /> : null}
         {s.form_score != null ? <Stat label="Form" value={`${s.form_score}%`} light /> : null}
       </View>
-      {verified && <Text style={[styles.badge, styles.badgeOk, { position: 'relative', alignSelf: 'center', marginTop: 8 }]}>✓ Counted by camera</Text>}
+      {verified && (
+        <View style={[styles.badge, styles.badgeOk, { position: 'relative', alignSelf: 'center', marginTop: 8, top: 0, left: 0 }]}>
+          <Icon name="videocam" size={13} color={C.green} /><Text style={[styles.badgeText, { color: C.green }]}>Counted by camera</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -202,7 +210,7 @@ function Stat({ label, value, light }: { label: string; value: string; light?: b
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 12, marginBottom: 12 },
+  card: { backgroundColor: '#fff', borderRadius: 18, padding: 12, marginBottom: 12, ...shadow.sm },
   head: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   who: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   name: { fontWeight: '800', color: C.ink, fontSize: 15 },
@@ -215,7 +223,8 @@ const styles = StyleSheet.create({
   statLabel: { color: C.muted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
   statValue: { color: C.ink, fontSize: 17, fontWeight: '800' },
   mapWrap: { borderRadius: 12, overflow: 'hidden', marginTop: 4 },
-  badge: { position: 'absolute', top: 8, left: 8, fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
+  badge: { position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
+  badgeText: { fontSize: 11, fontWeight: '800', color: C.muted },
   badgeOk: { backgroundColor: '#f0fff4', color: C.green },
   badgeGps: { backgroundColor: 'rgba(255,255,255,0.9)', color: C.muted },
   workout: { backgroundColor: C.navy, borderRadius: 12, padding: 16, alignItems: 'center' },

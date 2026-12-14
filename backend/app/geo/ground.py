@@ -51,6 +51,7 @@ class GroundConfig(BaseModel):
     calibrated: bool = False
     track_surface: str = Field(default="grass", pattern="^(grass|synthetic|cinder|dirt)$")  # PU's oval: worn dirt
     landmarks: list[Landmark] = Field(default_factory=list)
+    version: int = 0                     # +1 on every save; the in-app editor uses it to avoid overwriting newer edits
 
 
 class Ground:
@@ -97,6 +98,7 @@ class Ground:
             "angle_deg": self.cfg.angle_deg,
             "buffer_m": self.buffer_m,
             "calibrated": self.cfg.calibrated,
+            "version": self.cfg.version,
             "track_surface": self.cfg.track_surface,
             "tracks": [t.to_dict() for t in self.tracks.values()],
             "landmarks": self.landmarks_local,

@@ -54,6 +54,7 @@ export type GroundInfo = {
   angle_deg: number;
   buffer_m: number;
   calibrated: boolean;
+  version?: number;           // +1 every time the ground is edited
   tracks: Track[];
   boundary: [number, number][];
   track_surface: TrackSurface;

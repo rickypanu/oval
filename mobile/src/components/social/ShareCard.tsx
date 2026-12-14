@@ -6,6 +6,7 @@ import { captureRef } from 'react-native-view-shot';
 import { fmtDuration, fmtKm, fmtPace } from '../../lib/format';
 import type { RunPostSnapshot, UserCard, WorkoutSnapshot } from '../../lib/types';
 import RunMap from './RunMap';
+import Icon from '../ui/Icon';
 
 const W = 270;                // preview size on screen (9:16); the saved picture is 1080 x 1920
 const H = (W * 16) / 9;
@@ -71,7 +72,7 @@ function RunBody({ s, verified }: { s: RunPostSnapshot; verified: boolean }) {
         <Stat label="Laps" value={String(s.laps)} />
         <Stat label="Best lap" value={s.best_lap_s ? fmtDuration(s.best_lap_s) : '–'} />
       </View>
-      {verified && <Text style={styles.badge}>✓ Verified at PU ground</Text>}
+      {verified && <View style={styles.badgeRow}><Icon name="shield-checkmark" size={13} color="#9ae6b4" /><Text style={styles.badgeText}>Verified at PU ground</Text></View>}
     </>
   );
 }
@@ -85,7 +86,7 @@ function WorkoutBody({ s, verified }: { s: WorkoutSnapshot; verified: boolean })
         {s.sets ? <Stat label="Sets" value={String(s.sets)} /> : null}
         {s.form_score != null ? <Stat label="Form" value={`${s.form_score}%`} /> : null}
       </View>
-      {verified && <Text style={styles.badge}>✓ Counted by camera</Text>}
+      {verified && <View style={styles.badgeRow}><Icon name="videocam" size={13} color="#9ae6b4" /><Text style={styles.badgeText}>Counted by camera</Text></View>}
     </>
   );
 }
@@ -112,7 +113,8 @@ const styles = StyleSheet.create({
   stat: { width: '50%', alignItems: 'center', paddingVertical: 6 },
   statLabel: { color: '#8fa3c4', fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
   statValue: { color: '#fff', fontSize: 20, fontWeight: '800' },
-  badge: { alignSelf: 'center', marginTop: 8, color: '#9ae6b4', fontWeight: '800', fontSize: 12, borderWidth: 1, borderColor: '#9ae6b4', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 },
+  badgeRow: { alignSelf: 'center', marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: '#9ae6b4', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 },
+  badgeText: { color: '#9ae6b4', fontWeight: '800', fontSize: 12 },
   caption: { color: '#fff', fontSize: 20, fontWeight: '700', marginTop: 60, lineHeight: 28 },
   foot: { position: 'absolute', bottom: 12, left: 16, right: 16, textAlign: 'center', color: '#5f7aa5', fontSize: 10, fontWeight: '700' },
   buttons: { flexDirection: 'row', gap: 12, marginTop: 18 },

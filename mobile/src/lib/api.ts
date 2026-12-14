@@ -94,6 +94,14 @@ export const api = {
     request<GroundInfo>(`/ground/landmarks/${id}`, { method: 'DELETE', headers: { 'X-Admin-Key': adminKey } }),
   setTrackSurface: (track_surface: string, adminKey: string) =>
     request<GroundInfo>('/ground/surface', { method: 'PUT', body: JSON.stringify({ track_surface }), headers: { 'X-Admin-Key': adminKey } }),
+  // ---------------------------------------------------------- ground editor (admin key)
+  groundAdminCheck: (key: string) => post<{ ok: boolean; version: number }>('/ground/admin/check', undefined, { 'X-Admin-Key': key }),
+  groundEditDoc: (key: string) => request<any>('/ground/edit', { headers: { 'X-Admin-Key': key } }),
+  saveGroundEdit: (body: unknown, key: string) =>
+    request<{ ground: GroundInfo; edit: any; note: string }>('/ground/edit', { method: 'PUT', body: JSON.stringify(body), headers: { 'X-Admin-Key': key } }),
+  groundHistory: (key: string) =>
+    request<{ id: string; version: number; saved_at: string; change: string }[]>('/ground/history', { headers: { 'X-Admin-Key': key } }),
+  groundUndo: (key: string) => post<{ ground: GroundInfo; edit: any; undone: string }>('/ground/undo', undefined, { 'X-Admin-Key': key }),
   calibrate: (trackId: string, points: [number, number][], adminKey: string) =>
     post<GroundInfo>('/ground/calibrate', { track_id: trackId, points }, { 'X-Admin-Key': adminKey }),
 

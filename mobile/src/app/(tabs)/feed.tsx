@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, StyleShe
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import PostCard from '../../components/social/PostCard';
+import Icon from '../../components/ui/Icon';
 import { StoriesBar } from '../../components/social/Stories';
 import { C, ui } from '../../components/social/ui';
 import { api } from '../../lib/api';
@@ -70,12 +71,12 @@ export default function FeedScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
         <Image source={require('../../../assets/logo-wordmark-light.png')} style={styles.logo} resizeMode="contain" />
         <View style={{ flex: 1 }} />
-        <Pressable onPress={() => router.push('/people')} hitSlop={8} style={styles.icon}><Text style={styles.iconText}>🔍</Text></Pressable>
-        <Pressable onPress={() => router.push('/notifications')} hitSlop={8} style={styles.icon}>
-          <Text style={styles.iconText}>🔔</Text>
+        <Pressable onPress={() => router.push('/people')} hitSlop={8} style={styles.icon} accessibilityLabel="Find people"><Icon name="search" size={23} color={C.ink} /></Pressable>
+        <Pressable onPress={() => router.push('/notifications')} hitSlop={8} style={styles.icon} accessibilityLabel="Notifications">
+          <Icon name="notifications-outline" size={24} color={C.ink} />
           {unread > 0 && <View style={styles.badge}><Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text></View>}
         </Pressable>
-        <Pressable onPress={() => router.push('/compose')} hitSlop={8} style={styles.icon}><Text style={[styles.iconText, { color: C.orange, fontSize: 26 }]}>＋</Text></Pressable>
+        <Pressable onPress={() => router.push('/compose')} hitSlop={8} style={[styles.icon, styles.plus]} accessibilityLabel="New post"><Icon name="add" size={22} color="#fff" /></Pressable>
       </View>
       <FlatList
         data={posts}
@@ -127,8 +128,8 @@ export default function FeedScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingBottom: 8, backgroundColor: '#fff', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
   logo: { width: 100, height: 32 },
-  icon: { marginLeft: 16 },
-  iconText: { fontSize: 21 },
+  icon: { marginLeft: 18 },
+  plus: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.orange, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -5, right: -9, backgroundColor: C.red, borderRadius: 9, minWidth: 18, paddingHorizontal: 4, height: 18, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   scopes: { flexDirection: 'row', gap: 8, marginBottom: 12 },

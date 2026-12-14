@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Path, Polygon, Polyline } from 'react-native-svg';
 
 import { cachedGround, getGround } from '../../lib/groundCache';
-import { TRACK_SURFACE_COLORS, bounds, offsetLoop, trackEdges } from '../../lib/trackGeometry';
+import { TRACK_SURFACE_COLORS, bounds, offsetLoop, trackEdges } from '../../lib/geometry2d';
 import type { GroundInfo } from '../../lib/types';
 
 type P = [number, number];

@@ -9,7 +9,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '../lib/api';
 import { describeError, installCrashGuard } from '../lib/crashGuard';
-import { beginLaunch, setBusy } from '../lib/crashTrail';
+import { STAGE_TEXT, beginLaunch, setBusy } from '../lib/crashTrail';
+import { reportCrash } from '../lib/diagnostics';
+import { colors } from '../theme';
 import { listenForTaps, registerForPush } from '../lib/notifications';
 import { useAuth } from '../lib/store';
 
@@ -22,6 +24,10 @@ export default function RootLayout() {
 
   useEffect(() => {
     beginLaunch()
+      .then((prev) => {
+        // Android closed the app last time (a native crash JavaScript can't catch): tell the server which phone
+        if (prev) reportCrash(prev === '3d' ? '3d-app-closed' : 'boot', `Ovalo closed ${STAGE_TEXT[prev]} on the previous launch`);
+      })
       .catch(() => null)
       .then(() => restore())
       .catch(() => useAuth.setState({ ready: true }));
@@ -59,7 +65,14 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{
+        headerShown: false,
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: colors.white },
+        headerTintColor: colors.ink,
+        headerTitleStyle: { fontWeight: '800', color: colors.ink },
+        contentStyle: { backgroundColor: colors.bg },
+      }}>
         <Stack.Protected guard={loggedIn} redirectTo="/login">
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="calibrate" options={{ headerShown: true, title: 'Calibrate a track' }} />
@@ -77,6 +90,7 @@ export default function RootLayout() {
           <Stack.Screen name="challenge-new" options={{ headerShown: true, title: 'New challenge', presentation: 'modal' }} />
           <Stack.Screen name="meetup/[id]" options={{ headerShown: true, title: 'Meetup' }} />
           <Stack.Screen name="meetup-new" options={{ headerShown: true, title: 'Plan a meetup', presentation: 'modal' }} />
+          <Stack.Screen name="ground-edit" options={{ headerShown: true, title: 'Edit the ground', gestureEnabled: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!loggedIn} redirectTo="/">
           <Stack.Screen name="login" />

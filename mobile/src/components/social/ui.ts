@@ -1,8 +1,10 @@
 import { StyleSheet } from 'react-native';
 
+import { colors, shadow } from '../../theme';
+
 export const C = {
-  navy: '#13233F', ink: '#1d3557', orange: '#FF5B2E', text: '#2d3748', muted: '#718096',
-  line: '#e2e8f0', soft: '#edf2f7', bg: '#f7f8fb', green: '#2f855a', red: '#e53e3e', blue: '#2b6cb0',
+  navy: colors.navy, ink: colors.ink, orange: colors.orange, text: colors.text, muted: colors.muted,
+  line: colors.line, soft: colors.soft, bg: colors.bg, green: colors.green, red: colors.red, blue: colors.blue,
 };
 
 export const REACTIONS = [
@@ -24,14 +26,14 @@ export const ui = StyleSheet.create({
   h1: { fontSize: 22, fontWeight: '800', color: C.ink },
   h2: { fontSize: 17, fontWeight: '800', color: C.ink },
   muted: { color: C.muted },
-  card: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, marginBottom: 10 },
-  btn: { backgroundColor: C.orange, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center' },
+  card: { backgroundColor: '#fff', borderRadius: 16, padding: 14, marginBottom: 10, ...shadow.sm },
+  btn: { backgroundColor: C.orange, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
   btnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  btnGhost: { borderRadius: 12, paddingVertical: 11, paddingHorizontal: 18, alignItems: 'center', borderWidth: 1, borderColor: C.ink },
+  btnGhost: { borderRadius: 14, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, borderWidth: 1.5, borderColor: C.line, backgroundColor: '#fff' },
   btnGhostText: { color: C.ink, fontWeight: '700', fontSize: 15 },
   input: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, color: C.text },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: C.soft },
-  chipOn: { backgroundColor: C.ink },
+  chip: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: C.soft },
+  chipOn: { backgroundColor: C.navy },
   chipText: { color: C.ink, fontWeight: '600' },
   chipTextOn: { color: '#fff' },
   error: { color: C.red, marginTop: 8 },
