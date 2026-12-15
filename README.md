@@ -432,6 +432,20 @@ Rep tests check that textbook reps score ≥ 85, that shallow or rushed reps sco
   stop jitter from being counted. Half reps aren't counted and show a hint ("Go lower: elbows to 90°").
 - **Saving:** reps are saved as `source: "camera"`. The backend accepts camera reps only for these 5 exercises.
 
+## 3D view, live run view and the 2D map
+
+- The 3D ground runs in a WebView (three.js, built offline into `mobile/src/lib/ground3dPage.ts` from `mobile/web3d/`
+  with `npm run build:web3d`). If a phone's graphics crash, only the WebView stops: the app switches to 2D and
+  sends a crash report (`GET /diag/crashes` with `X-Admin-Key` shows them).
+- Runners are animated people: legs follow the step counter's cadence (or a rate from their speed), and each name
+  tag shows their speed in km/h.
+- **While running:** Run tab -> **Live 3D view**: a Google-Maps-style view behind you, facing the way you run, with
+  speed, pace, distance, laps and time. Your position comes from the phone's GPS every second.
+- The 2D map turns itself to fill a portrait screen; drag to move, pinch to zoom, double-tap to see it all.
+- Map buttons (both maps): Places search (flies to a court, gate or track), compass (north up), my location (blue dot
+  from the phone's GPS, shown only on your phone), whole ground, zoom in/out. Away from the ground: Directions opens
+  Google Maps walking directions to the main gate.
+
 ## Edit the ground in the app (admin key)
 
 Google Earth photos get old; the ground changes. **Me → Edit the ground (admin)** lets you fix it on the spot:

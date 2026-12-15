@@ -14,21 +14,27 @@ import { colorFor } from '../src/lib/colors';
 import { labelOrder } from '../src/lib/footprint';
 import type { GroundInfo, LandmarkLocal, LiveRunner } from '../src/lib/types';
 import { LAYER, flat, labelPoint } from './landmarks3d';
+import { type Figure, animateFigure, buildFigure } from './runnerFigure';
 import { type Tag, buildGroundObjects, declutter, disposeDeep, sceneBounds } from './scene';
 
-type Mode = 'orbit' | 'top' | 'follow';
+type Mode = 'orbit' | 'top' | 'follow' | 'nav';
+/** what the app sends for each runner (speed and step rate are optional extras) */
+type Runner = LiveRunner & { speed_ms?: number | null; cadence_spm?: number | null };
 type Sat = { url: string; x: number; y: number; width_m: number; height_m: number; angle_deg: number } | null;
 type Msg =
-  | { type: 'init'; ground: GroundInfo; runners: LiveRunner[]; meId?: string; labels: boolean; satellite: Sat; photo: boolean }
+  | { type: 'init'; ground: GroundInfo; runners: Runner[]; meId?: string; labels: boolean; satellite: Sat; photo: boolean }
   | { type: 'ground'; ground: GroundInfo }
-  | { type: 'runners'; runners: LiveRunner[] }
+  | { type: 'runners'; runners: Runner[] }
   | { type: 'camera'; mode: Mode; followId?: string | null }
   | { type: 'labels'; on: boolean }
   | { type: 'view'; photo: boolean }
   | { type: 'pause'; paused: boolean }
-  | { type: 'reset' };
+  | { type: 'reset' }
+  | { type: 'zoom'; factor: number }
+  | { type: 'focus'; x: number; y: number; size: number }
+  | { type: 'north' };
 
-const RUNNER_HEIGHT = 1.7;
+const RUNNER_HEIGHT = 1.75;
 const post = (m: unknown) => {
   try {
     (window as any).ReactNativeWebView?.postMessage(JSON.stringify(m));
@@ -89,7 +95,7 @@ canvas.addEventListener('webglcontextrestored', () => { built = null; rebuild();
 
 // ------------------------------------------------------------------ state
 let ground: GroundInfo | null = null;
-let runners: LiveRunner[] = [];
+let runners: Runner[] = [];
 let meId: string | undefined;
 let mode: Mode = 'orbit';
 let followId: string | null = null;
@@ -150,32 +156,24 @@ function loadSatellite() {
   });
 }
 
-// ------------------------------------------------------------------ runners
-const avatars = new Map<string, THREE.Group>();
-const capsule = new THREE.CapsuleGeometry(0.45, RUNNER_HEIGHT - 0.9, 4, 12);
-const cone = new THREE.ConeGeometry(0.35, 0.6, 12);
+// ------------------------------------------------------------------ runners (animated people)
+const avatars = new Map<string, Figure>();
+
+/** metres per second: what the app measured, or from the pace */
+const speedOf = (r: Runner) => r.speed_ms ?? (r.pace_s_per_km && r.pace_s_per_km > 0 ? 1000 / r.pace_s_per_km : 0);
 
 function syncRunners() {
   const ids = new Set(runners.map((r) => r.id));
-  for (const [id, g] of avatars) {
-    if (!ids.has(id)) { scene.remove(g); avatars.delete(id); }
+  for (const [id, f] of avatars) {
+    if (!ids.has(id)) { scene.remove(f.root); disposeDeep(f.root); avatars.delete(id); }
   }
   for (const r of runners) {
     if (avatars.has(r.id)) continue;
-    const g = new THREE.Group();
     const me = r.id === meId;
-    g.add(new THREE.Mesh(capsule, new THREE.MeshStandardMaterial({
-      color: colorFor(r.id), emissive: me ? 0xffffff : 0x000000, emissiveIntensity: me ? 0.25 : 0, roughness: 0.5,
-    })));
-    if (me) {
-      const c = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-      c.position.y = RUNNER_HEIGHT / 2 + 0.6;
-      c.rotation.x = Math.PI;
-      g.add(c);
-    }
-    g.position.set(r.x, RUNNER_HEIGHT / 2, -r.y);
-    scene.add(g);
-    avatars.set(r.id, g);
+    const f = buildFigure(me ? 0xff5b2e : colorFor(r.id), me);
+    f.root.position.set(r.x, 0, -r.y);
+    scene.add(f.root);
+    avatars.set(r.id, f);
   }
 }
 
@@ -196,6 +194,7 @@ function panBy(dxPx: number, dyPx: number) {
   const k = (orbit.distance / Math.max(window.innerHeight, 1)) * 1.15;
   const right = new THREE.Vector3(Math.cos(orbit.azimuth), 0, -Math.sin(orbit.azimuth));
   const fwd = new THREE.Vector3(-Math.sin(orbit.azimuth), 0, -Math.cos(orbit.azimuth));
+  if (mode === 'nav') return;
   orbit.target.copy(gesture!.target).addScaledVector(right, -dxPx * k).addScaledVector(fwd, dyPx * k);
   if (mode === 'follow') mode = 'orbit';
 }
@@ -222,6 +221,7 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   const dx = ps[0].x - gesture.mid.x, dy = ps[0].y - gesture.mid.y;
+  if (mode === 'nav') return;                       // the nav view always looks the way you run
   if (mode === 'top') { panBy(dx, dy); return; }
   orbit.azimuth = gesture.az - dx * 0.008;
   orbit.elevation = Math.min(1.5, Math.max(0.12, gesture.el + dy * 0.005));
@@ -247,10 +247,15 @@ function drawTags(tags: Tag[]) {
     if (!el) {
       el = document.createElement('div');
       el.className = t.place ? 'place' : t.me ? 'runner me' : 'runner';
+      el.appendChild(document.createElement('b'));
+      if (!t.place) el.appendChild(document.createElement('span'));
       tagLayer.appendChild(el);
       tagEls.set(t.id, el);
     }
-    if (el.textContent !== t.name) el.textContent = t.name;
+    const nameEl = el.firstChild as HTMLElement;
+    if (nameEl.textContent !== t.name) nameEl.textContent = t.name;
+    const subEl = el.childNodes[1] as HTMLElement | undefined;
+    if (subEl && subEl.textContent !== (t.sub ?? '')) { subEl.textContent = t.sub ?? ''; subEl.style.display = t.sub ? '' : 'none'; }
     if (!t.place) el.style.setProperty('--c', t.color);
     el.style.transform = `translate(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px) translate(-50%, -100%)`;
   }
@@ -273,30 +278,83 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 
+const navCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), heading: 0, ready: false };
+const camDir = new THREE.Vector3();
+let lastCompass = 999, lastCompassAt = 0;
+/** Tell the app where north is on screen (degrees clockwise from up), for its compass button. */
+function postCompass() {
+  const now = performance.now();
+  if (now - lastCompassAt < 150) return;
+  camera.getWorldDirection(camDir);
+  let fx = camDir.x, fz = camDir.z;
+  const len = Math.hypot(fx, fz);
+  if (len < 1e-6) return;
+  fx /= len; fz /= len;
+  const a = ((ground?.angle_deg ?? 0) * Math.PI) / 180;
+  const nx = Math.sin(a), nz = -Math.cos(a);                 // north on the ground, three.js x/z
+  const deg = (Math.atan2(nx * -fz + nz * fx, nx * fx + nz * fz) * 180) / Math.PI;
+  if (Math.abs(deg - lastCompass) > 1.5) {
+    lastCompass = deg;
+    lastCompassAt = now;
+    post({ type: 'compass', deg });
+  }
+}
+
 function tick() {
   requestAnimationFrame(tick);
   if (paused || !ground) return;
   resize();
   const dt = Math.min(clock.getDelta(), 0.1);
-  // ease avatars toward their latest positions (smooth from 1 Hz updates)
+  // ease people toward their latest positions (smooth from 1 Hz updates), turn them the way they move, move their legs
   const k = 1 - Math.exp(-dt * 2.5);
   for (const r of runners) {
-    const g = avatars.get(r.id);
-    if (g) g.position.lerp(v.set(r.x, RUNNER_HEIGHT / 2, -r.y), k);
+    const f = avatars.get(r.id);
+    if (!f) continue;
+    const tx = r.x, tz = -r.y;
+    const dx = tx - f.root.position.x, dz = tz - f.root.position.z;
+    if (Math.hypot(dx, dz) > 0.25) {
+      const want = Math.atan2(dx, dz);
+      if (!f.hasHeading) { f.heading = want; f.hasHeading = true; }
+      let d = want - f.heading;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      f.heading += d * Math.min(1, dt * 4);
+    }
+    f.root.rotation.y = f.heading;
+    f.root.position.lerp(v.set(tx, 0, tz), k);
+    animateFigure(f, dt, speedOf(r), r.cadence_spm);
   }
-  if (mode === 'follow' && followId) {
-    const g = avatars.get(followId);
-    if (g) orbit.target.lerp(v.set(g.position.x, 0, g.position.z), 0.1);
+
+  const watched = followId ? avatars.get(followId) : undefined;
+  if (mode === 'nav' && watched) {
+    // like Google Maps navigation: behind and above, looking the way you run
+    const back = Math.min(40, Math.max(6, orbit.distance * 0.1));
+    const dir = new THREE.Vector3(Math.sin(watched.heading), 0, Math.cos(watched.heading));
+    const want = watched.root.position.clone().addScaledVector(dir, -back).add(new THREE.Vector3(0, back * 0.45 + 1.5, 0));
+    const look = watched.root.position.clone().addScaledVector(dir, back * 0.55).add(new THREE.Vector3(0, 1, 0));
+    if (!navCam.ready) { navCam.pos.copy(want); navCam.look.copy(look); navCam.ready = true; }
+    navCam.pos.lerp(want, Math.min(1, dt * 3));
+    navCam.look.lerp(look, Math.min(1, dt * 4));
+    camera.position.copy(navCam.pos);
+    camera.lookAt(navCam.look);
+  } else {
+    navCam.ready = false;
+    if (mode === 'follow' && watched) orbit.target.lerp(v.set(watched.root.position.x, 0, watched.root.position.z), 0.1);
+    const elev = mode === 'top' ? Math.PI / 2 - 0.001 : orbit.elevation;
+    const d = mode === 'follow' ? Math.min(orbit.distance, 45) : orbit.distance;
+    camera.position.set(
+      orbit.target.x + d * Math.cos(elev) * Math.sin(orbit.azimuth),
+      orbit.target.y + d * Math.sin(elev),
+      orbit.target.z + d * Math.cos(elev) * Math.cos(orbit.azimuth),
+    );
+    camera.lookAt(orbit.target);
   }
-  const elev = mode === 'top' ? Math.PI / 2 - 0.001 : orbit.elevation;
-  const d = mode === 'follow' ? Math.min(orbit.distance, 45) : orbit.distance;
-  camera.position.set(
-    orbit.target.x + d * Math.cos(elev) * Math.sin(orbit.azimuth),
-    orbit.target.y + d * Math.sin(elev),
-    orbit.target.z + d * Math.cos(elev) * Math.cos(orbit.azimuth),
-  );
-  camera.lookAt(orbit.target);
+  // people stay visible from far away: bigger the further the camera is (real size up close)
+  for (const f of avatars.values()) {
+    const far = camera.position.distanceTo(f.root.position);
+    f.root.scale.setScalar(mode === 'nav' ? 1 : Math.min(6, Math.max(1, far / 40)));
+  }
   renderer.render(scene, camera);
+  postCompass();
 
   if (first) {
     first = false;
@@ -312,12 +370,14 @@ function tick() {
       return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h, visible: p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 };
     };
     for (const r of runners) {
-      const g = avatars.get(r.id);
-      if (!g) continue;
-      const s = project(g.position.clone().add(new THREE.Vector3(0, RUNNER_HEIGHT * 0.9, 0)));
-      tags.push({ id: r.id, name: r.id === meId ? 'You' : r.name, color: colorFor(r.id), me: r.id === meId, ...s });
+      const f = avatars.get(r.id);
+      if (!f) continue;
+      const s = project(f.root.position.clone().add(new THREE.Vector3(0, RUNNER_HEIGHT * f.root.scale.x + 0.3, 0)));
+      const kmh = f.speed * 3.6;
+      tags.push({ id: r.id, name: r.id === meId ? 'You' : r.name, color: colorFor(r.id), me: r.id === meId,
+        sub: kmh >= 1 ? `${kmh.toFixed(1)} km/h` : undefined, ...s });
     }
-    if (showLabels) {
+    if (showLabels && mode !== 'nav') {
       for (const lm of places) {
         tags.push({ id: `lm-${lm.id}`, name: lm.name, color: '#4a5568', place: true, ...project(labelPoint(lm)) });
       }
@@ -347,6 +407,7 @@ function tick() {
         syncRunners();
         break;
       case 'camera':
+        if (m.mode === 'nav' && mode !== 'nav') orbit.distance = 140;     // ~14 m behind you
         mode = m.mode;
         followId = m.followId ?? null;
         break;
@@ -363,6 +424,24 @@ function tick() {
         break;
       case 'reset':
         frame();
+        break;
+      case 'zoom':
+        orbit.distance = Math.min(700, Math.max(8, orbit.distance / m.factor));
+        break;
+      case 'focus':                                  // fly to a place / your blue dot
+        if (mode === 'nav' || mode === 'follow') mode = 'orbit';
+        post({ type: 'camera', mode });
+        orbit.target.set(m.x, 0, -m.y);
+        {
+          // fit the place across the screen's width (narrow on a phone held upright)
+          const ht = Math.tan(((camera.fov / 2) * Math.PI) / 180) * Math.min(1, camera.aspect || 1);
+          orbit.distance = Math.min(650, Math.max(22, (m.size / 2 / ht) * 1.25));
+        }
+        orbit.elevation = Math.max(orbit.elevation, 0.7);
+        break;
+      case 'north':                                  // face north (north = up the screen)
+        if (mode === 'nav' || mode === 'follow') { mode = 'orbit'; post({ type: 'camera', mode }); }
+        orbit.azimuth = -((ground?.angle_deg ?? 0) * Math.PI) / 180;
         break;
     }
   } catch (e) {

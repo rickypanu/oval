@@ -2,11 +2,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import Icon, { type IconName } from '../../components/ui/Icon';
-import { api } from '../../lib/api';
-import { CAMERA_EXERCISES } from '../../lib/reps/counter';
-import type { Workout } from '../../lib/types';
-import { colors, radius, shadow, type as T } from '../../theme';
+import Icon, { type IconName } from './ui/Icon';
+import { api } from '../lib/api';
+import { CAMERA_EXERCISES } from '../lib/reps/counter';
+import type { Workout } from '../lib/types';
+import { colors, radius, shadow, type as T } from '../theme';
 
 const TYPES = [...CAMERA_EXERCISES, 'skipping', 'football', 'stretching'];
 const CAMERA_TYPES = new Set<string>(CAMERA_EXERCISES);
@@ -17,7 +17,8 @@ const ICONS: Record<string, IconName> = {
   skipping: 'infinite-outline', football: 'football-outline', stretching: 'leaf-outline',
 };
 
-export default function LogScreen() {
+/** Log a workout (or count it with the camera) and see today's workouts. Shown inside the Run tab. */
+export default function WorkoutLog({ topPad = 16 }: { topPad?: number }) {
   const [type, setType] = useState('pushups');
   const [custom, setCustom] = useState('');
   const [reps, setReps] = useState('');
@@ -61,7 +62,7 @@ export default function LogScreen() {
       style={{ backgroundColor: colors.bg }}
       data={feed}
       keyExtractor={(w) => w.id}
-      contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+      contentContainerStyle={{ padding: 16, paddingTop: topPad, paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <View>

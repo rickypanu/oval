@@ -1,23 +1,28 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Ground2D from '../../components/Ground2D';
 import Ground3D, { type Fail3D } from '../../components/Ground3D';
+import MapControls from '../../components/map/MapControls';
+import PlacesSheet from '../../components/map/PlacesSheet';
+import type { MapHandle } from '../../components/map/types';
 import Icon from '../../components/ui/Icon';
 import Segmented from '../../components/ui/Segmented';
 import { api } from '../../lib/api';
 import { lastCrash, setBusy } from '../../lib/crashTrail';
 import { deviceName, reportCrash } from '../../lib/diagnostics';
 import { fmtKm, fmtPace } from '../../lib/format';
+import { isNear, openDirections, useMyPosition } from '../../lib/myPosition';
 import { useAuth, useLive } from '../../lib/store';
 import type { SatelliteInfo } from '../../lib/types';
 import { useLiveSocket } from '../../lib/useLiveSocket';
 import { colors, radius, shadow, type } from '../../theme';
 
 const VIEW_KEY = 'ovalo_ground_view';
+const CARD_SPACE = 118;          // the stats card at the bottom (and a gap above it)
 
 const FAIL_TEXT: Record<Fail3D['reason'], string> = {
   'renderer-gone': 'The 3D graphics stopped on this phone',
@@ -39,6 +44,21 @@ export default function GroundScreen() {
   const [satellite, setSatellite] = useState<SatelliteInfo | null>(null);
 
   useLiveSocket(focused);
+  const map = useRef<MapHandle>(null);
+  const [compass, setCompass] = useState(0);
+  const [places, setPlaces] = useState(false);
+  const myPos = useMyPosition(focused, ground);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+  const locate = () => {
+    if (!myPos) { setToast('Waiting for GPS… make sure location is on.'); return; }
+    if (!isNear(myPos)) { setToast(`You’re ${myPos.km.toFixed(1)} km from the ground. Tap Places → Directions.`); return; }
+    map.current?.locate(myPos.x, myPos.y);
+  };
 
   // 2D map or 3D view. The choice is remembered. If 3D closed the whole app last time, start in 2D.
   const crashed3d = lastCrash() === '3d';
@@ -126,17 +146,21 @@ export default function GroundScreen() {
   }
 
   const meLive = runners.find((r) => r.id === me?.id);
+  // in 3D you stand where your phone is, even before you start a run
+  const meOnMap = !meLive && myPos && isNear(myPos) ? { x: myPos.x, y: myPos.y, speed_ms: myPos.speed, cadence_spm: null } : null;
   const followed = follow ? runners.find((x) => x.id === follow) : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#3f8f3a' }}>
-      <View style={{ flex: 1, paddingTop: mode === '2d' ? insets.top + 56 : 0, paddingBottom: mode === '2d' ? 96 : 0 }}>
+      <View style={{ flex: 1 }}>
         {show3d ? (
-          <Ground3D ground={ground} runners={runners} meId={me?.id} satellite={satellite} active={focused}
+          <Ground3D ref={map} ground={ground} runners={runners} meId={me?.id} satellite={satellite} active={focused} topInset={insets.top + 64}
+            meLive={meOnMap} onCompass={setCompass}
             followId={follow || null} followKey={followKey} onStopFollow={() => router.setParams({ follow: '', t: '' })}
             onFail={on3dFail} />
         ) : mode === '2d' ? (
-          <Ground2D ground={ground} runners={runners} meId={me?.id} />
+          <Ground2D ref={map} ground={ground} runners={runners} meId={me?.id} topInset={insets.top + 64} bottomInset={CARD_SPACE}
+            myPos={myPos} onCompass={setCompass} />
         ) : (
           <View style={styles.center}><ActivityIndicator color={colors.white} /></View>
         )}
@@ -159,7 +183,7 @@ export default function GroundScreen() {
       </View>
 
       {!!note && (
-        <View style={[styles.note, shadow.md, { top: insets.top + 62 }]}>
+        <View style={[styles.note, shadow.md, { top: insets.top + 64 }]}>
           <Icon name="information-circle" size={20} color={colors.amber} />
           <View style={{ flex: 1 }}>
             <Text style={styles.noteText}>{note} Everything else works.</Text>
@@ -172,7 +196,7 @@ export default function GroundScreen() {
       )}
 
       {mode === '2d' && !!follow && (
-        <View style={[styles.note, shadow.md, { top: insets.top + 62, backgroundColor: colors.navy, borderColor: colors.navy }]}>
+        <View style={[styles.note, shadow.md, { top: insets.top + 64, backgroundColor: colors.navy, borderColor: colors.navy }]}>
           <View style={styles.liveDot} />
           <Text style={[styles.noteText, { color: colors.white, flex: 1 }]} numberOfLines={2}>
             {followed ? `${followed.name} is running: ${followed.laps} ${followed.laps === 1 ? 'lap' : 'laps'}, ${fmtKm(followed.distance_m)}. Switch to 3D to follow them.` : 'They’ve left the ground (or finished).'}
@@ -180,6 +204,17 @@ export default function GroundScreen() {
           <Pressable onPress={() => router.setParams({ follow: '', t: '' })} hitSlop={10}><Icon name="close" size={18} color={colors.white} /></Pressable>
         </View>
       )}
+
+      {(show3d || mode === '2d') && (
+        <MapControls map={map} compassDeg={compass} onPlaces={() => setPlaces(true)} onLocate={locate} located={isNear(myPos)}
+          style={{ bottom: CARD_SPACE + 12 }} />
+      )}
+      {!!toast && (
+        <View style={[styles.toast, shadow.md, { bottom: CARD_SPACE + 14 }]}><Text style={styles.toastText}>{toast}</Text></View>
+      )}
+      <PlacesSheet visible={places} ground={ground} onClose={() => setPlaces(false)}
+        onPick={(p) => { setPlaces(false); setTimeout(() => map.current?.focus(p.pts), 250); }}
+        onDirections={() => { setPlaces(false); openDirections(ground); }} />
 
       {/* bottom card */}
       <View style={styles.bottom} pointerEvents="box-none">
@@ -191,6 +226,12 @@ export default function GroundScreen() {
                 <Text style={type.h2}>{runnersCount} {runnersCount === 1 ? 'person is' : 'people are'} on the ground</Text>
                 <Text style={type.small}>{lockedMessage}</Text>
               </View>
+              {myPos && !isNear(myPos) && (
+                <Pressable style={styles.dirBtn} onPress={() => openDirections(ground)} accessibilityLabel="Directions to the ground">
+                  <Icon name="navigate" size={16} color={colors.white} />
+                  <Text style={styles.dirText}>Go</Text>
+                </Pressable>
+              )}
             </View>
           ) : meLive ? (
             <View style={styles.row}>
@@ -235,7 +276,7 @@ const styles = StyleSheet.create({
   errIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   retry: { marginTop: 18, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: colors.navy, borderRadius: radius.pill, paddingHorizontal: 20, paddingVertical: 12 },
   retryText: { color: colors.white, fontWeight: '700' },
-  top: { position: 'absolute', top: 0, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  top: { position: 'absolute', top: 0, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   livePill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.red },
@@ -244,10 +285,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.md, padding: 12, borderWidth: 1, borderColor: '#F5D9A8' },
   noteText: { color: '#7A4B06', fontWeight: '700', fontSize: 13, lineHeight: 18 },
   noteSmall: { color: '#8D6420', fontSize: 12, marginTop: 2 },
-  bottom: { position: 'absolute', left: 12, right: 12, bottom: 12 },
+  bottom: { position: 'absolute', left: 14, right: 14, bottom: 22 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   statValue: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 1 },
   warn: { color: colors.amber, fontSize: 12, flex: 1 },
+  toast: { position: 'absolute', left: 14, right: 70, backgroundColor: 'rgba(19,35,63,0.94)', borderRadius: radius.md, padding: 12 },
+  toastText: { color: colors.white, fontWeight: '600' },
+  dirBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.blue, borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 9 },
+  dirText: { color: colors.white, fontWeight: '800' },
 });

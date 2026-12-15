@@ -35,7 +35,7 @@ export default function CompeteScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={styles.segs}>
-        <Segmented value={seg} onChange={setSeg} items={SEGS} />
+        <Segmented value={seg} onChange={setSeg} items={SEGS} stretch style={{ alignSelf: 'stretch' }} />
       </View>
       {seg === 'leaders' ? <Leaders /> : seg === 'challenges' ? <Challenges /> : <Meetups />}
     </View>

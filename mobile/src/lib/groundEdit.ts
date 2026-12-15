@@ -347,3 +347,13 @@ export function selectedName(doc: EditDoc, sel: Selection): string {
   if (sel.type === 'track') return doc.tracks.find((t) => t.key === sel.key)?.name ?? '';
   return doc.landmarks.find((l) => l.key === sel.key)?.name ?? '';
 }
+
+/** local metres -> GPS (inverse of projector), e.g. to open directions to a gate in Google Maps */
+export function unprojector(origin: { lat: number; lng: number }, angleDeg: number) {
+  const mLng = 111_320 * Math.cos((origin.lat * Math.PI) / 180);
+  const a = (angleDeg * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+  return (x: number, y: number): { lat: number; lng: number } => {
+    const e = x * ca - y * sa, n = x * sa + y * ca;
+    return { lat: origin.lat + n / 110_574, lng: origin.lng + e / mLng };
+  };
+}

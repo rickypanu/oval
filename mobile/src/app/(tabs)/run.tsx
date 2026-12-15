@@ -5,6 +5,9 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Te
 
 import ShareCard from '../../components/social/ShareCard';
 import Icon, { type IconName } from '../../components/ui/Icon';
+import Segmented from '../../components/ui/Segmented';
+import WorkoutLog from '../../components/WorkoutLog';
+import RunLive3D from '../../components/RunLive3D';
 import VerificationBadge from '../../components/VerificationBadge';
 import { api } from '../../lib/api';
 import { fmtDuration, fmtKm, fmtPace } from '../../lib/format';
@@ -24,7 +27,7 @@ const STATUS_TEXT: Record<string, string> = {
 
 const PR_NAMES: Record<string, string> = { best_400m_s: '400 m', best_1k_s: '1 km', best_5k_s: '5 km' };
 
-export default function RunScreen() {
+function RunPanel({ header }: { header: React.ReactNode }) {
   const { runId, snapshot, pending, lastError, setRunId } = useRun();
   const [busy, setBusy] = useState(false);
   const insets = useSafeAreaInsets();
@@ -32,6 +35,7 @@ export default function RunScreen() {
   const me = useAuth((st) => st.user);
   const [shareDraft, setShareDraft] = useState<PostDraft | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
+  const [show3d, setShow3d] = useState(false);
   const openShare = async (runId: string) => {
     setShareBusy(true);
     try { setShareDraft(await api.runDraft(runId)); }
@@ -116,6 +120,14 @@ export default function RunScreen() {
               <LiveStat icon="speedometer-outline" label="Pace" value={fmtPace(s?.pace_s_per_km)} />
             </View>
           </View>
+          <Pressable style={[styles.live3d, shadow.md]} onPress={() => setShow3d(true)} accessibilityLabel="Open live 3D view">
+            <View style={styles.live3dIcon}><Icon name="navigate" size={20} color={colors.white} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.live3dTitle}>Live 3D view</Text>
+              <Text style={styles.live3dSub}>See yourself running on the ground, with your speed</Text>
+            </View>
+            <Icon name="chevron-forward" size={20} color={colors.faint} />
+          </Pressable>
           <View style={styles.row}>
             <Stat icon="repeat" label="Laps" value={String(s?.laps ?? 0)} />
             <Stat icon="flag-outline" label="Last lap" value={fmtDuration(s?.last_lap_s)} />
@@ -146,6 +158,7 @@ export default function RunScreen() {
         </>
       ) : !result ? (
         <View style={styles.ready}>
+          <View style={{ alignSelf: 'stretch', marginBottom: 18 }}>{header}</View>
           <Text style={styles.h1}>Ready to run?</Text>
           <Text style={styles.lead}>Start on the main oval or the outer track. Laps count themselves.</Text>
           <Pressable onPress={start} disabled={busy} accessibilityRole="button" accessibilityLabel="Start run"
@@ -207,6 +220,7 @@ export default function RunScreen() {
           </Pressable>
         </View>
       )}
+      <RunLive3D visible={show3d && !!runId} onClose={() => setShow3d(false)} snapshot={snapshot} />
       {shareDraft && (
         <ShareCard visible onClose={() => setShareDraft(null)} user={me ? { id: me.id, name: me.name, username: me.username, avatar_color: me.avatar_color } : null}
           kind="run" snapshot={shareDraft.snapshot} verified={shareDraft.verified} />
@@ -251,7 +265,7 @@ const styles = StyleSheet.create({
   h1: { ...type.display, textAlign: 'center' },
   h2: { ...type.h1, fontSize: 20 },
   lead: { ...type.body, color: colors.muted, textAlign: 'center', marginTop: 8, paddingHorizontal: 20 },
-  ready: { alignItems: 'center', paddingTop: 24 },
+  ready: { alignItems: 'center', paddingTop: 0 },
   startOuter: { marginTop: 36, width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(255,91,46,0.12)', alignItems: 'center', justifyContent: 'center' },
   start: { width: 150, height: 150, borderRadius: 75, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center' },
   startText: { color: colors.white, fontWeight: '900', letterSpacing: 2, fontSize: 15, marginTop: 2 },
@@ -268,6 +282,10 @@ const styles = StyleSheet.create({
   liveLabel: { color: '#AFC0DC', fontSize: 12, fontWeight: '700' },
   liveValue: { color: colors.white, fontSize: 24, fontWeight: '800', marginTop: 2, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  live3d: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 12 },
+  live3dIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center' },
+  live3dTitle: { fontWeight: '800', color: colors.ink, fontSize: 15 },
+  live3dSub: { color: colors.muted, fontSize: 12.5, marginTop: 1 },
   stat: { flex: 1, backgroundColor: colors.card, borderRadius: radius.md, padding: 12, gap: 4 },
   statValue: { fontSize: 20, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   verify: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 12 },
@@ -294,3 +312,25 @@ const styles = StyleSheet.create({
   lapT: { fontSize: 16, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   lapTrack: { fontSize: 10, color: colors.faint, fontWeight: '700' },
 });
+
+/** The centre tab: start a run, or log a workout (camera counting included). */
+export default function RunTab() {
+  const runId = useRun((st) => st.runId);
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<'run' | 'workout'>('run');
+  const sw = (
+    <Segmented value={tab} onChange={setTab} items={[
+      { key: 'run', label: 'Run', icon: 'walk' },
+      { key: 'workout', label: 'Workout', icon: 'barbell' },
+    ]} style={{ alignSelf: 'stretch' }} stretch />
+  );
+  if (tab === 'workout' && !runId) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>{sw}</View>
+        <WorkoutLog topPad={14} />
+      </View>
+    );
+  }
+  return <RunPanel header={sw} />;
+}

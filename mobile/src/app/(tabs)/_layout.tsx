@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import { AppState, type ColorValue, StyleSheet, View } from 'react-native';
 
 import Icon, { type IconName } from '../../components/ui/Icon';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { useSocial } from '../../lib/socialStore';
 import { colors, shadow } from '../../theme';
 
@@ -18,6 +20,9 @@ const runIcon = ({ focused }: { focused: boolean }) => (
 
 export default function TabsLayout() {
   const { unread, refresh } = useSocial();
+  const insets = useSafeAreaInsets();
+  // leave room for Android's gesture bar / buttons so labels are never cut off
+  const bottom = Math.max(insets.bottom, 8);
 
   // keep the Feed badge fresh: on open, when the app comes back, and every 90 s while it is open
   useEffect(() => {
@@ -33,7 +38,8 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.orange,
         tabBarInactiveTintColor: colors.faint,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
-        tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line, height: 64, paddingTop: 6, paddingBottom: 8 },
+        tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line, height: 58 + bottom, paddingTop: 6, paddingBottom: bottom },
+        tabBarItemStyle: { paddingTop: 2 },
         headerStyle: { backgroundColor: colors.white },
         headerShadowVisible: false,
         headerTitleStyle: { fontWeight: '800', fontSize: 20, color: colors.ink },
@@ -49,8 +55,8 @@ export default function TabsLayout() {
           tabBarBadgeStyle: { backgroundColor: colors.red, fontSize: 10, fontWeight: '800' },
         }}
       />
-      <Tabs.Screen name="run" options={{ title: 'Run', headerShown: false, tabBarIcon: runIcon, tabBarActiveTintColor: colors.orange }} />
-      <Tabs.Screen name="log" options={{ title: 'Workouts', tabBarIcon: tab('barbell', 'barbell-outline') }} />
+      <Tabs.Screen name="run" options={{ title: 'Run', headerShown: false, tabBarIcon: runIcon, tabBarActiveTintColor: colors.orange,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '800', marginTop: 4 } }} />
       <Tabs.Screen name="leaderboard" options={{ title: 'Compete', tabBarIcon: tab('trophy', 'trophy-outline') }} />
       <Tabs.Screen name="profile" options={{ title: 'Me', headerShown: false, tabBarIcon: tab('person-circle', 'person-circle-outline') }} />
     </Tabs>
@@ -58,7 +64,7 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  run: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center',
-    marginTop: -14, borderWidth: 3, borderColor: colors.white },
+  run: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center',
+    marginTop: -22, borderWidth: 4, borderColor: colors.white },
   runOn: { backgroundColor: colors.navy },
 });

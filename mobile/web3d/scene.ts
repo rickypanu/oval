@@ -6,7 +6,7 @@ import type { GroundInfo } from '../src/lib/types';
 import { LAYER, buildLandmark, flat } from './landmarks3d';
 import { bandGeometry, loopLine, polygonGeometry, toWorld } from './sceneGeometry';
 
-export type Tag = { id: string; name: string; x: number; y: number; visible: boolean; color: string; place?: boolean; me?: boolean };
+export type Tag = { id: string; name: string; x: number; y: number; visible: boolean; color: string; place?: boolean; me?: boolean; sub?: string };
 
 /** Hide place names that would overlap a runner tag or a more important place name on screen. */
 export function declutter(tags: Tag[]): Tag[] {
