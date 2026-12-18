@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import Avatar from '../../components/social/Avatar';
 import Icon, { type IconName } from '../../components/ui/Icon';
@@ -16,7 +16,10 @@ import type { BoardRow, Challenge, Meetup } from '../../lib/types';
 const METRICS = [
   { key: 'best_400m', label: '400 m', fmt: (v: number) => fmtDuration(v) },
   { key: 'best_1k', label: '1 km', fmt: (v: number) => fmtDuration(v) },
-  { key: 'distance', label: 'Distance', fmt: (v: number) => fmtKm(v) },
+  { key: 'distance', label: 'Ground km', fmt: (v: number) => fmtKm(v) },
+  { key: 'act_run', label: 'Run km', fmt: (v: number) => fmtKm(v) },
+  { key: 'act_walk', label: 'Walk km', fmt: (v: number) => fmtKm(v) },
+  { key: 'act_cycle', label: 'Cycle km', fmt: (v: number) => fmtKm(v) },
   { key: 'pushups', label: 'Push-ups', fmt: (v: number) => `${v} reps` },
 ];
 type Seg = 'leaders' | 'challenges' | 'meetups';
@@ -63,13 +66,13 @@ function Leaders() {
             <Icon name="shield-checkmark" size={14} color={colors.green} />
             <Text style={ui.muted}>Verified with the step counter. Suspicious runs are left out.</Text>
           </View>
-          <View style={styles.tabs}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
             {METRICS.map((m) => (
               <Pressable key={m.key} onPress={() => setMetric(m)} style={[ui.chip, metric.key === m.key && ui.chipOn]}>
                 <Text style={[ui.chipText, metric.key === m.key && ui.chipTextOn]}>{m.label}</Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         </View>
       }
       renderItem={({ item }) => (

@@ -152,7 +152,7 @@ def _public(user: dict) -> dict:
         "email_verified": bool(user.get("email") and user.get("email_verified")),
         "has_password": bool(user.get("password_hash")),
         "avatar_color": user.get("avatar_color", AVATAR_COLORS[0]),
-        "privacy": user.get("privacy", {"show_live": True}),
+        "privacy": {"show_live": True, "show_battery": False, **user.get("privacy", {})},
         "notify": {**DEFAULT_PREFS, **user.get("notify", {})},
         "google": bool(user.get("google_sub")),
     }
@@ -285,7 +285,8 @@ me_router = APIRouter(tags=["me"])
 
 
 class PrivacyUpdate(BaseModel):
-    show_live: bool
+    show_live: bool | None = None
+    show_battery: bool | None = None      # opt-in: others on the live ground see your battery %
 
 
 class NotifyUpdate(BaseModel):
@@ -352,12 +353,13 @@ async def change_password(body: PasswordChange, request: Request, user=Depends(c
 
 @me_router.patch("/me/privacy")
 async def update_privacy(body: PrivacyUpdate, request: Request, user=Depends(current_user)):
-    await request.app.state.db.users.update_one(
-        {"_id": ObjectId(user["id"])}, {"$set": {"privacy.show_live": body.show_live}}
-    )
-    active = await request.app.state.db.runs.find_one({"user_id": user["id"], "status": "active"})
-    if active:   # applies to a run in progress too
-        await request.app.state.hub.set_hidden(str(active["_id"]), not body.show_live)
+    changes = {f"privacy.{k}": v for k, v in (("show_live", body.show_live), ("show_battery", body.show_battery)) if v is not None}
+    if changes:
+        await request.app.state.db.users.update_one({"_id": ObjectId(user["id"])}, {"$set": changes})
+    if body.show_live is not None:
+        active = await request.app.state.db.runs.find_one({"user_id": user["id"], "status": "active"})
+        if active:   # applies to a run in progress too
+            await request.app.state.hub.set_hidden(str(active["_id"]), not body.show_live)
     return {"ok": True}
 
 

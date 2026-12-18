@@ -7,4 +7,7 @@ export type MapHandle = {
   north: () => void;                         // turn so north is up / facing north
   fit: () => void;                           // the whole ground
   focus: (pts: P[]) => void;                 // fly to a place (its outline)
+  flyTo?: (lat: number, lng: number, zoom?: number) => void;       // any spot on the real map (search results)
+  basemap?: (mode: 'map' | 'satellite') => void;   // street map or satellite photos
+  pin?: (pin: { lat: number; lng: number; name: string } | null) => void;
 };

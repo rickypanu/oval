@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { colors, radius, shadow } from '../../theme';
@@ -15,9 +16,12 @@ export default function MapControls({ map, compassDeg, onPlaces, onLocate, locat
   located: boolean;
   style?: ViewStyle;
 }) {
+  const [sat, setSat] = useState(false);
   return (
     <View style={[styles.col, style]} pointerEvents="box-none">
       <IconButton icon="search" label="Places" onPress={onPlaces} size={42} testID="places" />
+      <IconButton icon={sat ? 'map-outline' : 'earth-outline'} label={sat ? 'Street map' : 'Satellite view'} testID="basemap" size={42}
+        onPress={() => { const next = !sat; setSat(next); map.current?.basemap?.(next ? 'satellite' : 'map'); }} />
       <IconButton icon="navigate-outline" label="Point north" onPress={() => map.current?.north()} size={42} testID="compass"
         style={{ transform: [{ rotate: `${compassDeg - 45}deg` }] }} />
       <IconButton icon={located ? 'locate' : 'locate-outline'} label="My location" onPress={onLocate} size={42} testID="locate" />

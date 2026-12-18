@@ -14,6 +14,7 @@ import { reportCrash } from '../lib/diagnostics';
 import { fmtDuration, fmtKm, fmtPace } from '../lib/format';
 import { projector } from '../lib/groundEdit';
 import { getGround } from '../lib/groundCache';
+import { useFree } from '../lib/freeActivity';
 import { useAuth, useLive } from '../lib/store';
 import type { GroundInfo, RunSnapshot } from '../lib/types';
 import { useLiveSocket } from '../lib/useLiveSocket';
@@ -21,7 +22,16 @@ import { colors, radius, shadow } from '../theme';
 import Ground3D, { type Fail3D, type MeLive } from './Ground3D';
 import Icon from './ui/Icon';
 
-export default function RunLive3D({ visible, onClose, snapshot }: { visible: boolean; onClose: () => void; snapshot: RunSnapshot | null }) {
+export default function RunLive3D({ visible, onClose, snapshot: ground_snapshot, free = false }: {
+  visible: boolean; onClose: () => void; snapshot: RunSnapshot | null; free?: boolean;
+}) {
+  const fr = useFree();
+  const elapsed = useTick(visible && free);
+  // a free walk / run / ride has no laps or track: build the same numbers from the recording
+  const snapshot: RunSnapshot | null = free && fr.active ? ({
+    status: 'on_field', track_id: null, last_lap_s: null, distance_m: fr.distance_m, duration_s: Math.max(0, Math.round((elapsed - fr.startedAt) / 1000)),
+    pace_s_per_km: fr.speed_ms > 0.3 ? 1000 / fr.speed_ms : null, speed_ms: fr.speed_ms, cadence_spm: null, laps: 0,
+  } satisfies RunSnapshot) : ground_snapshot;
   const insets = useSafeAreaInsets();
   const me = useAuth((s) => s.user);
   const token = useAuth((s) => s.token);
@@ -76,7 +86,7 @@ export default function RunLive3D({ visible, onClose, snapshot }: { visible: boo
     x: gps.x, y: gps.y,
     speed_ms: gps.speed ?? snapshot?.speed_ms ?? null,
     cadence_spm: snapshot?.cadence_spm ?? null,
-    laps: snapshot?.laps, distance_m: snapshot?.distance_m,
+    laps: snapshot?.laps, distance_m: snapshot?.distance_m, kind: free ? fr.kind : 'run',
   } : null;
 
   const onFail = (f: Fail3D) => {
@@ -91,7 +101,7 @@ export default function RunLive3D({ visible, onClose, snapshot }: { visible: boo
       <StatusBar barStyle="light-content" />
       <View style={styles.wrap}>
         {ground && me ? (
-          <Ground3D ground={ground} runners={runners} meId={me.id} variant="run" meLive={meLive} topInset={insets.top + 64} onFail={onFail} />
+          <Ground3D ground={ground} runners={runners} meId={me.id} variant="run" meLive={meLive} route={free ? fr.route : undefined} topInset={insets.top + 64} onFail={onFail} />
         ) : (
           <View style={styles.center}><ActivityIndicator color={colors.white} /></View>
         )}
@@ -102,7 +112,7 @@ export default function RunLive3D({ visible, onClose, snapshot }: { visible: boo
           </Pressable>
           <View style={[styles.status, shadow.md]}>
             <View style={[styles.dot, { backgroundColor: snapshot?.status === 'on_track' ? colors.green : colors.amber }]} />
-            <Text style={styles.statusText}>{snapshot?.status === 'on_track' ? 'On the track' : snapshot?.status === 'on_field' ? 'On the field' : 'Finding you…'}</Text>
+            <Text style={styles.statusText}>{free ? 'Recording' : snapshot?.status === 'on_track' ? 'On the track' : snapshot?.status === 'on_field' ? 'On the field' : 'Finding you…'}</Text>
           </View>
           {gps && <Text style={[styles.gps, shadow.sm]}>GPS ±{Math.round(gps.acc)} m</Text>}
         </View>
@@ -114,15 +124,27 @@ export default function RunLive3D({ visible, onClose, snapshot }: { visible: boo
           </View>
           <View style={styles.sep} />
           <View style={styles.grid}>
-            <Hud label="Pace" value={fmtPace(snapshot?.pace_s_per_km ?? null)} />
+            <Hud label={free && fr.kind === 'cycle' ? 'Avg km/h' : 'Pace'}
+              value={free && fr.kind === 'cycle' ? (snapshot && snapshot.duration_s > 0 ? ((snapshot.distance_m / snapshot.duration_s) * 3.6).toFixed(1) : '--') : fmtPace(snapshot?.pace_s_per_km ?? null)} />
             <Hud label="Distance" value={fmtKm(snapshot?.distance_m ?? 0)} />
-            <Hud label="Laps" value={String(snapshot?.laps ?? 0)} />
+            {free ? <Hud label="Mode" value={fr.kind === 'cycle' ? 'Cycling' : fr.kind === 'walk' ? 'Walking' : 'Running'} /> : <Hud label="Laps" value={String(snapshot?.laps ?? 0)} />}
             <Hud label="Time" value={fmtDuration(snapshot?.duration_s ?? 0)} />
           </View>
         </View>
       </View>
     </Modal>
   );
+}
+
+/** a clock that ticks once a second while `on` (returns Date.now()) */
+function useTick(on: boolean): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [on]);
+  return now;
 }
 
 function Hud({ label, value }: { label: string; value: string }) {

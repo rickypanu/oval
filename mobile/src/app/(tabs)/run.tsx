@@ -4,6 +4,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import ShareCard from '../../components/social/ShareCard';
+import ActivityIcon from '../../components/ui/ActivityIcon';
 import Icon, { type IconName } from '../../components/ui/Icon';
 import Segmented from '../../components/ui/Segmented';
 import WorkoutLog from '../../components/WorkoutLog';
@@ -11,12 +12,13 @@ import RunLive3D from '../../components/RunLive3D';
 import VerificationBadge from '../../components/VerificationBadge';
 import { api } from '../../lib/api';
 import { fmtDuration, fmtKm, fmtPace } from '../../lib/format';
+import { discardFree, finishFree, startFree, useFree } from '../../lib/freeActivity';
 import { activeRunId, ensureRunPermissions, startTracking, stopTracking } from '../../lib/locationTask';
 import { startSteps, stopSteps } from '../../lib/motion';
 import { useAuth, useRun } from '../../lib/store';
 import { colors, radius, shadow, type } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { PostDraft, Run } from '../../lib/types';
+import type { Activity, ActivityKind, PostDraft, Run } from '../../lib/types';
 
 const STATUS_TEXT: Record<string, string> = {
   waiting: 'Waiting for GPS…',
@@ -36,6 +38,37 @@ function RunPanel({ header }: { header: React.ReactNode }) {
   const [shareDraft, setShareDraft] = useState<PostDraft | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
   const [show3d, setShow3d] = useState(false);
+  const free = useFree();
+  const [where, setWhere] = useState<'ground' | 'anywhere'>('ground');
+  const [kind, setKind] = useState<ActivityKind>('run');
+  const [actResult, setActResult] = useState<Activity | null>(null);
+  const [tickNow, setTickNow] = useState(Date.now());
+  useEffect(() => {
+    if (!free.active) return;
+    const t = setInterval(() => setTickNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [free.active]);
+  const startAnywhere = async () => {
+    setBusy(true);
+    setActResult(null);
+    try {
+      const problem = await startFree(kind);
+      if (problem) Alert.alert('Location needed', problem);
+    } catch (e) {
+      await discardFree();
+      Alert.alert('Could not start', e instanceof Error ? e.message : 'Unknown error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const finishAnywhere = async () => {
+    try { setActResult(await finishFree()); setShow3d(false); }
+    catch { /* the error shows on screen and the recording is kept: tap Finish again */ }
+  };
+  const confirmDiscard = () => Alert.alert('Throw this away?', 'The recording will not be saved.', [
+    { text: 'Keep going', style: 'cancel' },
+    { text: 'Discard', style: 'destructive', onPress: () => { discardFree(); setShow3d(false); } },
+  ]);
   const openShare = async (runId: string) => {
     setShareBusy(true);
     try { setShareDraft(await api.runDraft(runId)); }
@@ -107,7 +140,44 @@ function RunPanel({ header }: { header: React.ReactNode }) {
         : 'Starting the step counter…';
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.wrap, { paddingTop: insets.top + 12 }]}>
-      {runId ? (
+      {free.active ? (
+        <>
+          <View style={[styles.live, shadow.lg]}>
+            <View style={styles.statusPill}>
+              <ActivityIcon kind={free.kind} size={18} color={colors.white} />
+              <Text style={styles.statusText}>Recording your {free.kind === 'cycle' ? 'ride' : free.kind}</Text>
+            </View>
+            <Text style={styles.big}>{fmtKm(free.distance_m)}</Text>
+            <View style={styles.liveRow}>
+              <LiveStat icon="time-outline" label="Time" value={fmtDuration(Math.max(0, Math.round((tickNow - free.startedAt) / 1000)))} />
+              <LiveStat icon="speedometer-outline" label={free.kind === 'cycle' ? 'Speed' : 'Pace'}
+                value={free.kind === 'cycle' ? `${(free.speed_ms * 3.6).toFixed(1)} km/h` : fmtPace(free.speed_ms > 0.3 ? 1000 / free.speed_ms : null)} />
+            </View>
+          </View>
+          <Pressable style={[styles.live3d, shadow.md]} onPress={() => setShow3d(true)} accessibilityLabel="Open live map">
+            <View style={styles.live3dIcon}><Icon name="navigate" size={20} color={colors.white} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.live3dTitle}>Live map</Text>
+              <Text style={styles.live3dSub}>Navigation view with your route and 3D buildings</Text>
+            </View>
+            <Icon name="chevron-forward" size={20} color={colors.faint} />
+          </Pressable>
+          {!!free.error && (
+            <View style={styles.warn}>
+              <Icon name="cloud-offline-outline" size={16} color={colors.amber} />
+              <Text style={styles.warnText}>{free.error}. Your route is safe, tap Finish to try again.</Text>
+            </View>
+          )}
+          <Pressable style={({ pressed }) => [styles.finish, shadow.md, pressed && { opacity: 0.9 }]} onPress={finishAnywhere} disabled={free.saving}>
+            {free.saving ? <ActivityIndicator color={colors.white} /> : (
+              <><Icon name="stop" size={20} color={colors.white} /><Text style={styles.btnText}>Finish</Text></>
+            )}
+          </Pressable>
+          <Pressable onPress={confirmDiscard} style={{ alignItems: 'center', marginTop: 14 }}>
+            <Text style={[type.small, { fontWeight: '700' }]}>Discard</Text>
+          </Pressable>
+        </>
+      ) : runId ? (
         <>
           <View style={[styles.live, shadow.lg]}>
             <View style={styles.statusPill}>
@@ -156,12 +226,27 @@ function RunPanel({ header }: { header: React.ReactNode }) {
             )}
           </Pressable>
         </>
-      ) : !result ? (
+      ) : !result && !actResult ? (
         <View style={styles.ready}>
           <View style={{ alignSelf: 'stretch', marginBottom: 18 }}>{header}</View>
-          <Text style={styles.h1}>Ready to run?</Text>
-          <Text style={styles.lead}>Start on the main oval or the outer track. Laps count themselves.</Text>
-          <Pressable onPress={start} disabled={busy} accessibilityRole="button" accessibilityLabel="Start run"
+          <Text style={styles.h1}>{where === 'ground' ? 'Ready to run?' : `Ready to ${kind === 'cycle' ? 'ride' : kind}?`}</Text>
+          <Text style={styles.lead}>
+            {where === 'ground' ? 'Start on the main oval or the outer track. Laps count themselves.' : 'Anywhere in Chandigarh or beyond. Your route and distance are recorded.'}
+          </Text>
+          <Segmented value={where} onChange={setWhere} style={{ alignSelf: 'stretch', marginTop: 16 }} stretch
+            items={[{ key: 'ground', label: 'On the ground', icon: 'repeat' }, { key: 'anywhere', label: 'Anywhere', icon: 'navigate' }]} />
+          {where === 'anywhere' && (
+            <View style={styles.kinds}>
+              {(['run', 'walk', 'cycle'] as ActivityKind[]).map((k) => (
+                <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="button" accessibilityLabel={k}
+                  style={[styles.kindBtn, kind === k && styles.kindOn]}>
+                  <ActivityIcon kind={k} size={26} color={kind === k ? colors.white : colors.navy} />
+                  <Text style={[styles.kindText, kind === k && { color: colors.white }]}>{k === 'cycle' ? 'Cycle' : k === 'walk' ? 'Walk' : 'Run'}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          <Pressable onPress={where === 'ground' ? start : startAnywhere} disabled={busy} accessibilityRole="button" accessibilityLabel="Start run"
             style={({ pressed }) => [styles.startOuter, pressed && { transform: [{ scale: 0.97 }] }]}>
             <View style={[styles.start, shadow.lg]}>
               {busy ? <ActivityIndicator color={colors.white} size="large" /> : (
@@ -170,12 +255,53 @@ function RunPanel({ header }: { header: React.ReactNode }) {
             </View>
           </Pressable>
           <View style={styles.tips}>
-            <Tip icon="repeat" text="Automatic laps" />
-            <Tip icon="lock-closed-outline" text="Works with the phone locked" />
-            <Tip icon="shield-checkmark-outline" text="Verified runs on the leaderboards" />
+            {where === 'ground' ? (
+              <>
+                <Tip icon="repeat" text="Automatic laps" />
+                <Tip icon="lock-closed-outline" text="Works with the phone locked" />
+                <Tip icon="shield-checkmark-outline" text="Verified runs on the leaderboards" />
+              </>
+            ) : (
+              <>
+                <Tip icon="map-outline" text="Live map with your route" />
+                <Tip icon="trophy-outline" text="Run, Walk and Cycle each have their own leaderboard" />
+                <Tip icon="shield-checkmark-outline" text="The server re-checks distance and speed" />
+              </>
+            )}
           </View>
         </View>
       ) : null}
+
+      {actResult && (
+        <View style={[styles.result, shadow.md]}>
+          <View style={styles.resultHead}>
+            <View style={[styles.doneIcon, actResult.flagged && { backgroundColor: colors.amber }]}>
+              <Icon name={actResult.flagged ? 'alert' : 'checkmark'} size={22} color={colors.white} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.h2}>{actResult.type === 'cycle' ? 'Ride' : actResult.type === 'walk' ? 'Walk' : 'Run'} saved</Text>
+              <Text style={type.small}>
+                {fmtKm(actResult.distance_m)} in {fmtDuration(actResult.duration_s)} · {actResult.type === 'cycle'
+                  ? `avg ${(actResult.avg_speed_ms * 3.6).toFixed(1)} km/h` : `avg ${fmtPace(actResult.avg_pace_s_per_km)}`}
+              </Text>
+            </View>
+          </View>
+          {actResult.flagged ? (
+            <View style={styles.warn}>
+              <Icon name="warning-outline" size={16} color={colors.amber} />
+              <Text style={styles.warnText}>Not counted on the leaderboard: {actResult.flag_reason ?? 'the GPS data looked unusual'}.</Text>
+            </View>
+          ) : (
+            <View style={styles.pr}>
+              <Icon name="trophy" size={18} color={colors.amber} />
+              <Text style={styles.prText}>Counted on the {actResult.type === 'cycle' ? 'Cycle' : actResult.type === 'walk' ? 'Walk' : 'Run'} leaderboard</Text>
+            </View>
+          )}
+          <Pressable onPress={() => setActResult(null)} style={{ alignItems: 'center', marginTop: 14 }}>
+            <Text style={[type.small, { fontWeight: '700' }]}>Start another</Text>
+          </Pressable>
+        </View>
+      )}
 
       {result && (
         <View style={[styles.result, shadow.md]}>
@@ -220,7 +346,7 @@ function RunPanel({ header }: { header: React.ReactNode }) {
           </Pressable>
         </View>
       )}
-      <RunLive3D visible={show3d && !!runId} onClose={() => setShow3d(false)} snapshot={snapshot} />
+      <RunLive3D visible={show3d && (!!runId || free.active)} free={free.active} onClose={() => setShow3d(false)} snapshot={snapshot} />
       {shareDraft && (
         <ShareCard visible onClose={() => setShareDraft(null)} user={me ? { id: me.id, name: me.name, username: me.username, avatar_color: me.avatar_color } : null}
           kind="run" snapshot={shareDraft.snapshot} verified={shareDraft.verified} />
@@ -261,6 +387,10 @@ function Tip({ icon, text }: { icon: IconName; text: string }) {
 }
 
 const styles = StyleSheet.create({
+  kinds: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 14 },
+  kindBtn: { flex: 1, alignItems: 'center', gap: 5, paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
+  kindOn: { backgroundColor: colors.navy, borderColor: colors.navy },
+  kindText: { fontWeight: '800', fontSize: 13, color: colors.navy },
   wrap: { padding: 16, paddingBottom: 40 },
   h1: { ...type.display, textAlign: 'center' },
   h2: { ...type.h1, fontSize: 20 },
@@ -316,6 +446,7 @@ const styles = StyleSheet.create({
 /** The centre tab: start a run, or log a workout (camera counting included). */
 export default function RunTab() {
   const runId = useRun((st) => st.runId);
+  const freeOn = useFree((st) => st.active);
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'run' | 'workout'>('run');
   const sw = (
@@ -324,7 +455,7 @@ export default function RunTab() {
       { key: 'workout', label: 'Workout', icon: 'barbell' },
     ]} style={{ alignSelf: 'stretch' }} stretch />
   );
-  if (tab === 'workout' && !runId) {
+  if (tab === 'workout' && !runId && !freeOn) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}>{sw}</View>

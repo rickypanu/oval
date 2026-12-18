@@ -1,4 +1,5 @@
 // Registers the background GPS task at module scope: must happen before any screen mounts.
+import '../lib/freeActivity';
 import '../lib/locationTask';
 
 import { type ErrorBoundaryProps, Stack } from 'expo-router';

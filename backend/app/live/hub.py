@@ -117,6 +117,8 @@ class LiveHub:
             "distance_m": snap["distance_m"],
             "pace_s_per_km": snap["pace_s_per_km"],
             "cadence_spm": (extra or {}).get("cadence_spm"),
+            "battery_pct": (extra or {}).get("battery_pct"),
+            "charging": (extra or {}).get("charging"),
             "updated_at": time.time(),
         })
 

@@ -33,6 +33,8 @@ class MotionIn(BaseModel):
 class PointsBatch(BaseModel):
     points: list[PointIn] = Field(default_factory=list, max_length=600)
     motion: list[MotionIn] = Field(default_factory=list, max_length=600)
+    battery: int | None = Field(default=None, ge=0, le=100)     # phone battery %, shown only if the runner opted in
+    charging: bool | None = None
 
 
 def _sec(ts: float) -> float:
@@ -83,6 +85,11 @@ def _cadence(samples: list[MotionSample]) -> int | None:
     return round((samples[-1].steps - samples[0].steps) * 60 / (samples[-1].ts - samples[0].ts))
 
 
+async def _shares_battery(db, user_id: str) -> bool:
+    doc = await db.users.find_one({"_id": ObjectId(user_id)}, {"privacy": 1})
+    return bool((doc or {}).get("privacy", {}).get("show_battery", False))
+
+
 async def _hidden(db, user_id: str) -> bool:
     doc = await db.users.find_one({"_id": ObjectId(user_id)}, {"privacy": 1})
     return not (doc or {}).get("privacy", {}).get("show_live", True)
@@ -127,6 +134,9 @@ async def add_points(run_id: str, body: PointsBatch, request: Request, user=Depe
         await db.run_motion.insert_many([{"run_id": run_id, "ts": _sec(m.ts), "steps": m.steps} for m in body.motion])
     now = pings[-1].ts if pings else (_sec(body.motion[-1].ts) if body.motion else None)
     extra = {"cadence_spm": _cadence(await _motion(db, run_id, since=now - 30)) if now else None}
+    if body.battery is not None and await _shares_battery(db, user["id"]):
+        extra["battery_pct"] = body.battery
+        extra["charging"] = bool(body.charging)
 
     snap = await hub.feed(run_id, pings, extra)
     if snap is None:

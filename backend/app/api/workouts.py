@@ -66,6 +66,7 @@ async def mine(request: Request, user=Depends(current_user)):
 
 leaderboard_router = APIRouter(prefix="/leaderboards", tags=["leaderboards"])
 
+ACTIVITY_METRICS = {"act_run": "run", "act_walk": "walk", "act_cycle": "cycle"}
 RUN_METRICS = {"best_400m": "best_400m_s", "best_1k": "best_1k_s", "best_5k": "best_5k_s"}
 
 
@@ -89,6 +90,12 @@ async def leaderboard(request: Request, metric: str = "best_400m", days: int = 7
         async for r in cursor:
             row = rows.setdefault(r["user_id"], {"user_id": r["user_id"], "name": r["name"], "value": 0.0})
             row["value"] += r.get("distance_m", 0.0)
+        ranked = sorted(rows.values(), key=lambda x: -x["value"])
+    elif metric in ACTIVITY_METRICS:      # distance run / walked / cycled anywhere (not only on the ground)
+        cursor = db.activities.find({"type": ACTIVITY_METRICS[metric], "flagged": False, "started_at": {"$gte": since}})
+        async for a in cursor:
+            row = rows.setdefault(a["user_id"], {"user_id": a["user_id"], "name": a["name"], "value": 0.0})
+            row["value"] += a.get("distance_m", 0.0)
         ranked = sorted(rows.values(), key=lambda x: -x["value"])
     else:  # total reps of an exercise, e.g. metric=pushups
         cursor = db.workouts.find({"type": metric, "created_at": {"$gte": since}})

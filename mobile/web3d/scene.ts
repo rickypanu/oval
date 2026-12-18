@@ -83,12 +83,13 @@ export function sceneBounds(ground: GroundInfo) {
 }
 
 /** Every object of the ground (grass, boundary, tracks, landmarks): also used by tests and previews. */
-export function buildGroundObjects(ground: GroundInfo, photo: boolean): THREE.Object3D[] {
+export function buildGroundObjects(ground: GroundInfo, photo: boolean, onMap = false): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
   const b = sceneBounds(ground);
   const pad = ground.buffer_m + 20;
 
   if (!photo) {
+    // (on the real map only the marked ground area is painted green, not a big square around it)
     // grass base slightly bigger than everything
     const grass = new THREE.Mesh(
       new THREE.PlaneGeometry(b.maxX - b.minX + 2 * pad, b.maxY - b.minY + 2 * pad),
@@ -96,9 +97,9 @@ export function buildGroundObjects(ground: GroundInfo, photo: boolean): THREE.Ob
     );
     grass.rotateX(-Math.PI / 2);
     grass.position.set((b.minX + b.maxX) / 2, -0.02, -(b.minY + b.maxY) / 2);
-    out.push(flat(grass, LAYER.grass));
+    if (!onMap) out.push(flat(grass, LAYER.grass));
     if (ground.boundary.length > 2) {
-      const area = new THREE.Mesh(polygonGeometry(ground.boundary), new THREE.MeshLambertMaterial({ color: '#4aa043' }));
+      const area = new THREE.Mesh(polygonGeometry(ground.boundary), new THREE.MeshLambertMaterial({ color: '#4aa043', transparent: onMap, opacity: onMap ? 0.5 : 1 }));
       area.position.y = -0.01;
       out.push(flat(area, LAYER.boundary));
     }

@@ -34,5 +34,6 @@ export async function loadServerUrl(): Promise<string> {
 }
 
 export const RUN_TASK = 'ovalo-run-tracking';
+export const FREE_TASK = 'ovalo-free-activity';
 export const FLUSH_EVERY_MS = 3000;     // send buffered GPS points every ~3 s
 export const VIEWER_PING_MS = 15000;    // re-confirm "I am at the ground" this often

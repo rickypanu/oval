@@ -21,9 +21,18 @@ export default function ProfileScreen() {
     api.myRuns().then(setRuns).catch(() => {});
   }, []));
 
+  const toggleBattery = async (v: boolean) => {
+    if (!user) return;
+    setUser({ ...user, privacy: { ...user.privacy, show_battery: v } });
+    try {
+      await api.setShowBattery(v);
+    } catch {
+      setUser(user);
+    }
+  };
   const toggleLive = async (v: boolean) => {
     if (!user) return;
-    setUser({ ...user, privacy: { show_live: v } });
+    setUser({ ...user, privacy: { ...user.privacy, show_live: v } });
     try {
       await api.setShowLive(v);
     } catch {
@@ -88,6 +97,9 @@ export default function ProfileScreen() {
               <Row icon="eye-outline" tint={colors.blue} title="Show me on the live ground"
                 subtitle="Off = ghost mode: your runs still count, others can't see you live."
                 right={sw(user?.privacy.show_live ?? true, toggleLive)} />
+              <Row icon="battery-half-outline" tint={colors.green} title="Show my battery"
+                subtitle="While you run, people on the live ground see your battery %, like Snapchat. Off by default."
+                right={sw(user?.privacy.show_battery ?? false, toggleBattery)} />
               <Row icon="hand-left-outline" tint={colors.muted} title="Blocked people" last
                 onPress={() => router.push({ pathname: '/people', params: { list: 'blocked' } })} />
             </Group>

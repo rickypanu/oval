@@ -6,7 +6,7 @@ export type User = {
   email_verified?: boolean;
   has_password: boolean;
   avatar_color: string;
-  privacy: { show_live: boolean };
+  privacy: { show_live: boolean; show_battery?: boolean };
   notify: { ground_activity: boolean; competition: boolean; social?: boolean };
   google: boolean;
 };
@@ -74,6 +74,8 @@ export type LiveRunner = {
   laps: number;
   distance_m: number;
   pace_s_per_km: number | null;
+  battery_pct?: number | null;     // only when this runner chose to share it
+  charging?: boolean | null;
 };
 
 export type RunSnapshot = {
@@ -240,3 +242,24 @@ export type Challenge = {
   participants: number; leader: StandingRow | null; me: StandingRow | null; standings?: StandingRow[];
 };
 export type ReportReason = 'spam' | 'harassment' | 'inappropriate' | 'fake' | 'other';
+
+/** What you were doing on a free route (not on the ground's tracks). */
+export type ActivityKind = 'run' | 'walk' | 'cycle';
+
+export type Activity = {
+  id: string;
+  type: ActivityKind;
+  distance_m: number;
+  duration_s: number;
+  moving_s: number;
+  avg_speed_ms: number;
+  max_speed_ms: number;
+  avg_pace_s_per_km: number | null;
+  flagged: boolean;
+  flag_reason: string | null;
+  route?: [number, number][];     // [lat, lng]
+  created_at: string;
+};
+
+/** A named place inside Panjab University (from OpenStreetMap, via our server). */
+export type PuPlace = { id: string; name: string; kind: string; lat: number; lng: number; area: string };

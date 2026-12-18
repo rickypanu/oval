@@ -517,6 +517,20 @@ Everything here runs on the same Render server and MongoDB; nothing else to set 
 | GET / POST | `/challenges`, `/challenges/{id}/join` | ground challenges and standings |
 | POST | `/me/email`, `/me/email/verify`, `/auth/forgot`, `/auth/reset` | email verification and password reset (Brevo) |
 
+## Map, places and walk / run / cycle (v8)
+
+- The Ground tab is a real map (OpenStreetMap vector tiles from OpenFreeMap, no key) with 3D buildings; your ground is drawn on top.
+- Places: Panjab University Sector 14 and 25 come from OpenStreetMap (`GET /places/pu`, cached a week in Mongo; `POST /places/pu/refresh` with the admin key). Chandigarh search uses Photon from the phone.
+- Run tab, Anywhere: run, walk or cycle anywhere (`POST /activities`; the server re-measures distance and checks speed).
+  Leaderboards `act_run`, `act_walk`, `act_cycle` are separate from the ground boards.
+
+### Satellite, battery, Chandigarh (v9)
+
+- Satellite button on the map controls: Esri World Imagery photos under the place names and your ground (street map is the default).
+- "Show my battery" (Me tab, Privacy, off by default): while you run on the ground, others on the live ground see your battery % (⚡ when charging). The app sends it with the GPS points and the server publishes it only for users who turned it on.
+- Search sheet lists popular Chandigarh places and "Whole Chandigarh". The street map itself covers the whole world, so Chandigarh is all there.
+- The bundled ground is the new `Ovalo_PU_Ground1.kmz` (`backend/app/geo/data/pu_ground.kmz`).
+
 ## Next phases
 
 - **Phase 2:** done (see above).

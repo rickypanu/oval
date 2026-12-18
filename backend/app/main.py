@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 import asyncio
 
-from .api import account_email, auth, challenges, diag, ground, ground_edit, insights, live, meetups, posts, runs, social, workouts
+from .api import account_email, activities, auth, challenges, diag, ground, ground_edit, insights, live, meetups, places, posts, runs, social, workouts
 from .ml.coach import gemini
 from .live.backends import MemoryLive, RedisLive
 from .core.config import get_settings
@@ -58,6 +58,8 @@ app.include_router(auth.me_router)
 app.include_router(ground.router)
 app.include_router(ground_edit.router)
 app.include_router(diag.router)
+app.include_router(activities.router)
+app.include_router(places.router)
 app.include_router(runs.router)
 app.include_router(runs.admin_router)
 app.include_router(workouts.router)

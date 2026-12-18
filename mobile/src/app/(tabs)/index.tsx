@@ -1,5 +1,4 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +9,6 @@ import MapControls from '../../components/map/MapControls';
 import PlacesSheet from '../../components/map/PlacesSheet';
 import type { MapHandle } from '../../components/map/types';
 import Icon from '../../components/ui/Icon';
-import Segmented from '../../components/ui/Segmented';
 import { api } from '../../lib/api';
 import { lastCrash, setBusy } from '../../lib/crashTrail';
 import { deviceName, reportCrash } from '../../lib/diagnostics';
@@ -21,7 +19,6 @@ import type { SatelliteInfo } from '../../lib/types';
 import { useLiveSocket } from '../../lib/useLiveSocket';
 import { colors, radius, shadow, type } from '../../theme';
 
-const VIEW_KEY = 'ovalo_ground_view';
 const CARD_SPACE = 118;          // the stats card at the bottom (and a gap above it)
 
 const FAIL_TEXT: Record<Fail3D['reason'], string> = {
@@ -60,35 +57,24 @@ export default function GroundScreen() {
     map.current?.locate(myPos.x, myPos.y);
   };
 
-  // 2D map or 3D view. The choice is remembered. If 3D closed the whole app last time, start in 2D.
+  // The real map (WebView) is the default. If it failed or closed the app last time, use the simple SVG map.
   const crashed3d = lastCrash() === '3d';
-  const [mode, setMode] = useState<'2d' | '3d' | null>(crashed3d ? '2d' : null);
-  const [note, setNote] = useState<string | null>(crashed3d ? 'Ovalo closed while opening 3D last time, so this is the 2D map.' : null);
-  useEffect(() => {
-    if (crashed3d) return;
-    SecureStore.getItemAsync(VIEW_KEY)
-      .then((v) => setMode(v === '2d' ? '2d' : '3d'))
-      .catch(() => setMode('3d'));
-  }, [crashed3d]);
-  const choose = (m: '2d' | '3d') => {
-    setMode(m);
-    setNote(null);
-    SecureStore.setItemAsync(VIEW_KEY, m).catch(() => {});
-  };
+  const [mode, setMode] = useState<'web' | 'svg'>(crashed3d ? 'svg' : 'web');
+  const [note, setNote] = useState<string | null>(crashed3d ? 'Ovalo closed while opening the map last time, so this is the simple map.' : null);
+  const retryMap = () => { setNote(null); setMode('web'); };
 
-  // The 3D view failed but the app is fine (it runs in its own WebView process): go to 2D, tell the server.
+  // The map failed but the app is fine (it runs in its own WebView process): go to the simple map, tell the server.
   const on3dFail = (f: Fail3D) => {
-    setMode('2d');
-    SecureStore.setItemAsync(VIEW_KEY, '2d').catch(() => {});
-    setNote(`${FAIL_TEXT[f.reason]}, so this is the 2D map.`);
+    setMode('svg');
+    setNote(`${FAIL_TEXT[f.reason]}, so this is the simple map.`);
     setBusy('3d', false);
     reportCrash(`3d-${f.reason}`, f.message, `step=${f.step}; gl=${f.gl}`, token);
   };
 
-  // Start 3D a moment after the screen is up, never during app start or a screen change.
+  // Start the map a moment after the screen is up, never during app start or a screen change.
   const [viewReady, setViewReady] = useState(false);
   useEffect(() => {
-    if (mode !== '3d' || !ground) {
+    if (mode !== 'web' || !ground) {
       setViewReady(false);
       return;
     }
@@ -100,8 +86,8 @@ export default function GroundScreen() {
     };
   }, [mode, !!ground]);
 
-  // Remember that 3D is starting; if Android still closes the whole app, the next launch opens in 2D.
-  const show3d = mode === '3d' && viewReady;
+  // Remember that the map is starting; if Android still closes the whole app, the next launch opens the simple map.
+  const show3d = mode === 'web' && viewReady;
   useEffect(() => {
     if (!show3d) return;
     setBusy('3d', true);
@@ -111,6 +97,12 @@ export default function GroundScreen() {
       setBusy('3d', false);
     };
   }, [show3d]);
+
+  const flyTo = (lat: number, lng: number, name: string, zoom = 17) => {
+    if (!map.current?.flyTo) { setToast('Open the full map to see this place (tap “Try map again”).'); return; }
+    map.current.flyTo(lat, lng, zoom);
+    if (name !== 'Whole Chandigarh') map.current.pin?.({ lat, lng, name });
+  };
 
   const loadGround = () => {
     setError(null);
@@ -151,14 +143,15 @@ export default function GroundScreen() {
   const followed = follow ? runners.find((x) => x.id === follow) : undefined;
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#3f8f3a' }}>
+    <View style={{ flex: 1, backgroundColor: '#e3ecd9' }}>
       <View style={{ flex: 1 }}>
         {show3d ? (
           <Ground3D ref={map} ground={ground} runners={runners} meId={me?.id} satellite={satellite} active={focused} topInset={insets.top + 64}
             meLive={meOnMap} onCompass={setCompass}
             followId={follow || null} followKey={followKey} onStopFollow={() => router.setParams({ follow: '', t: '' })}
-            onFail={on3dFail} />
-        ) : mode === '2d' ? (
+            onFail={on3dFail}
+            onOffline={() => setToast('Map tiles unavailable: check your internet. The ground still shows.')} />
+        ) : mode === 'svg' ? (
           <Ground2D ref={map} ground={ground} runners={runners} meId={me?.id} topInset={insets.top + 64} bottomInset={CARD_SPACE}
             myPos={myPos} onCompass={setCompass} />
         ) : (
@@ -174,12 +167,10 @@ export default function GroundScreen() {
             {access === 'locked' ? `${runnersCount} on the ground` : connected ? `${runners.length} on the ground` : 'Connecting…'}
           </Text>
         </View>
-        <Segmented
-          glass
-          value={mode ?? '3d'}
-          onChange={choose}
-          items={[{ key: '2d', label: 'Map', icon: 'map-outline' }, { key: '3d', label: '3D', icon: 'cube-outline' }]}
-        />
+        <Pressable style={[styles.search, shadow.md]} onPress={() => setPlaces(true)} accessibilityLabel="Search places">
+          <Icon name="search" size={17} color={colors.muted} />
+          <Text style={styles.searchText} numberOfLines={1}>Search PU & Chandigarh</Text>
+        </Pressable>
       </View>
 
       {!!note && (
@@ -188,24 +179,24 @@ export default function GroundScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.noteText}>{note} Everything else works.</Text>
             <Text style={styles.noteSmall}>
-              Details sent automatically ({deviceName() || 'this phone'}). Tap 3D to try again.
+              Details sent automatically ({deviceName() || 'this phone'}). 
             </Text>
           </View>
-          <Pressable onPress={() => setNote(null)} hitSlop={10}><Icon name="close" size={18} color={colors.muted} /></Pressable>
+          <Pressable onPress={retryMap} hitSlop={10}><Text style={styles.retryLink}>Try map again</Text></Pressable>
         </View>
       )}
 
-      {mode === '2d' && !!follow && (
+      {mode === 'svg' && !!follow && (
         <View style={[styles.note, shadow.md, { top: insets.top + 64, backgroundColor: colors.navy, borderColor: colors.navy }]}>
           <View style={styles.liveDot} />
           <Text style={[styles.noteText, { color: colors.white, flex: 1 }]} numberOfLines={2}>
-            {followed ? `${followed.name} is running: ${followed.laps} ${followed.laps === 1 ? 'lap' : 'laps'}, ${fmtKm(followed.distance_m)}. Switch to 3D to follow them.` : 'They’ve left the ground (or finished).'}
+            {followed ? `${followed.name} is running: ${followed.laps} ${followed.laps === 1 ? 'lap' : 'laps'}, ${fmtKm(followed.distance_m)}. Open the full map to follow them.` : 'They’ve left the ground (or finished).'}
           </Text>
           <Pressable onPress={() => router.setParams({ follow: '', t: '' })} hitSlop={10}><Icon name="close" size={18} color={colors.white} /></Pressable>
         </View>
       )}
 
-      {(show3d || mode === '2d') && (
+      {(show3d || mode === 'svg') && (
         <MapControls map={map} compassDeg={compass} onPlaces={() => setPlaces(true)} onLocate={locate} located={isNear(myPos)}
           style={{ bottom: CARD_SPACE + 12 }} />
       )}
@@ -214,6 +205,8 @@ export default function GroundScreen() {
       )}
       <PlacesSheet visible={places} ground={ground} onClose={() => setPlaces(false)}
         onPick={(p) => { setPlaces(false); setTimeout(() => map.current?.focus(p.pts), 250); }}
+        onPickPu={(p) => { setPlaces(false); setTimeout(() => flyTo(p.lat, p.lng, p.name), 250); }}
+        onPickGeo={(g) => { setPlaces(false); setTimeout(() => flyTo(g.lat, g.lng, g.name, g.zoom ?? 16), 250); }}
         onDirections={() => { setPlaces(false); openDirections(ground); }} />
 
       {/* bottom card */}
@@ -277,6 +270,9 @@ const styles = StyleSheet.create({
   retry: { marginTop: 18, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: colors.navy, borderRadius: radius.pill, paddingHorizontal: 20, paddingVertical: 12 },
   retryText: { color: colors.white, fontWeight: '700' },
   top: { position: 'absolute', top: 0, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9 },
+  searchText: { color: colors.muted, fontSize: 13.5, fontWeight: '600', flex: 1 },
+  retryLink: { color: colors.blue, fontWeight: '800', fontSize: 12.5 },
   livePill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.red },

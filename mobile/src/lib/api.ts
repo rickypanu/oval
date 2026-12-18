@@ -2,9 +2,9 @@ import * as SecureStore from 'expo-secure-store';
 
 import { apiUrl, loadServerUrl } from './config';
 import type {
-  AppNotification, BoardRow, Challenge, ChatMessage, CoachNote, Comment, GroundInfo, Insights, Meetup, Page, PersonRow, Post,
+  Activity, ActivityKind, AppNotification, BoardRow, Challenge, ChatMessage, CoachNote, Comment, GroundInfo, Insights, Meetup, Page, PersonRow, Post,
   PostDraft, Profile, ReactionCounts, ReactionType, ReportReason, Run, RunSnapshot, RunSplits, SatelliteInfo, Story, User,
-  UserCard, Workout,
+  PuPlace, UserCard, Workout,
 } from './types';
 
 export const TOKEN_KEY = 'ovalo_token';
@@ -83,6 +83,7 @@ export const api = {
   registerPush: (token: string) => post<{ ok: boolean }>('/me/push-token', { token, platform: 'android' }),
   unregisterPush: (token: string) => request<{ ok: boolean }>('/me/push-token', { method: 'DELETE', body: JSON.stringify({ token }) }),
   setShowLive: (show_live: boolean) => request<{ ok: boolean }>('/me/privacy', { method: 'PATCH', body: JSON.stringify({ show_live }) }),
+  setShowBattery: (show_battery: boolean) => request<{ ok: boolean }>('/me/privacy', { method: 'PATCH', body: JSON.stringify({ show_battery }) }),
 
   ground: () => request<GroundInfo>('/ground', {}, null),
   satellite: () => request<SatelliteInfo>('/ground/satellite', {}, null),
@@ -106,8 +107,8 @@ export const api = {
     post<GroundInfo>('/ground/calibrate', { track_id: trackId, points }, { 'X-Admin-Key': adminKey }),
 
   startRun: () => post<Run>('/runs/start'),
-  sendPoints: (runId: string, points: GpsPoint[], motion: { ts: number; steps: number }[] = []) =>
-    post<RunSnapshot>(`/runs/${runId}/points`, { points, motion }),
+  sendPoints: (runId: string, points: GpsPoint[], motion: { ts: number; steps: number }[] = [], power?: { battery: number; charging: boolean } | null) =>
+    post<RunSnapshot>(`/runs/${runId}/points`, { points, motion, ...(power ?? {}) }),
   endRun: (runId: string) => post<Run>(`/runs/${runId}/end`),
   myRuns: () => request<Run[]>('/runs/me'),
   insights: () => request<Insights>('/me/insights'),
@@ -122,6 +123,11 @@ export const api = {
   }) =>
     post<Workout>('/workouts', w),
   workoutFeed: () => request<Workout[]>('/workouts/feed'),
+
+  postActivity: (type: ActivityKind, points: { lat: number; lng: number; ts: number; accuracy: number | null; mocked: boolean }[]) =>
+    post<Activity>('/activities', { type, points }),
+  myActivities: () => request<Activity[]>('/activities/me'),
+  puPlaces: () => request<{ count: number; items: PuPlace[] }>('/places/pu'),
 
   leaderboard: (metric: string, days = 7) => request<BoardRow[]>(`/leaderboards?metric=${encodeURIComponent(metric)}&days=${days}`),
   health: () => request<{ ok: boolean }>('/health', {}, null),

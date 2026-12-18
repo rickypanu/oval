@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
 import { AppState, type ColorValue, StyleSheet, View } from 'react-native';
 
+import ActivityIcon from '../../components/ui/ActivityIcon';
 import Icon, { type IconName } from '../../components/ui/Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,7 +15,7 @@ const tab = (on: IconName, off: IconName) => ({ color, focused }: { color: Color
 /** The Run tab: a raised orange button in the middle of the bar. */
 const runIcon = ({ focused }: { focused: boolean }) => (
   <View style={[styles.run, shadow.md, focused && styles.runOn]}>
-    <Icon name="play" size={22} color={colors.white} style={{ marginLeft: 2 }} />
+    <ActivityIcon kind="run" size={28} color={colors.white} />
   </View>
 );
 
@@ -46,18 +47,18 @@ export default function TabsLayout() {
         headerTitleAlign: 'left',
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Ground', headerShown: false, tabBarIcon: tab('map', 'map-outline') }} />
+      <Tabs.Screen name="index" options={{ title: 'Ground', headerShown: false, tabBarIcon: tab('compass', 'compass-outline') }} />
       <Tabs.Screen
         name="feed"
         options={{
-          title: 'Feed', headerShown: false, tabBarIcon: tab('newspaper', 'newspaper-outline'),
+          title: 'Feed', headerShown: false, tabBarIcon: tab('chatbubbles', 'chatbubbles-outline'),
           tabBarBadge: unread > 0 ? (unread > 99 ? '99+' : unread) : undefined,
           tabBarBadgeStyle: { backgroundColor: colors.red, fontSize: 10, fontWeight: '800' },
         }}
       />
       <Tabs.Screen name="run" options={{ title: 'Run', headerShown: false, tabBarIcon: runIcon, tabBarActiveTintColor: colors.orange,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '800', marginTop: 4 } }} />
-      <Tabs.Screen name="leaderboard" options={{ title: 'Compete', tabBarIcon: tab('trophy', 'trophy-outline') }} />
+      <Tabs.Screen name="leaderboard" options={{ title: 'Compete', tabBarIcon: tab('podium', 'podium-outline') }} />
       <Tabs.Screen name="profile" options={{ title: 'Me', headerShown: false, tabBarIcon: tab('person-circle', 'person-circle-outline') }} />
     </Tabs>
   );

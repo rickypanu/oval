@@ -1,5 +1,6 @@
 /**
- * The 3D ground, drawn by a web page (three.js + Chrome's WebGL) inside a WebView.
+ * The map: a real map of Chandigarh (OpenStreetMap, drawn by MapLibre) with the traced ground and the running
+ * people (three.js) on top, all in a web page inside a WebView.
  *
  * Why not OpenGL inside the app (expo-gl)? On some phones the graphics driver crashed there, and Android closed
  * the whole app. A WebView draws in its own process: if that crashes, only the 3D view stops, the app gets
@@ -20,7 +21,7 @@ import Segmented from './ui/Segmented';
 
 type CameraMode = 'orbit' | 'top' | 'follow' | 'nav';
 /** your own position from this phone's GPS (smoother than the server's 1 Hz) plus speed and step rate */
-export type MeLive = { x: number; y: number; speed_ms: number | null; cadence_spm: number | null; laps?: number; distance_m?: number };
+export type MeLive = { x: number; y: number; speed_ms: number | null; cadence_spm: number | null; laps?: number; distance_m?: number; kind?: 'run' | 'walk' | 'cycle' };
 export type Fail3D = { reason: 'renderer-gone' | 'no-webgl' | 'context-lost' | 'script' | 'timeout'; message: string; step: string; gl: string };
 
 const READY_TIMEOUT_MS = 20_000;
@@ -47,16 +48,20 @@ type Props = {
   meLive?: MeLive | null;
   /** where north points on screen, degrees clockwise from up (for the compass button) */
   onCompass?: (deg: number) => void;
+  /** the route you've recorded so far, as [lng, lat] pairs (drawn as an orange line) */
+  route?: [number, number][];
+  /** the map tiles couldn't load (no internet): the ground is still shown */
+  onOffline?: () => void;
 };
 
 export default forwardRef<MapHandle, Props>(function Ground3D(
-  { ground, runners, meId, satellite, active = true, followId, followKey, onStopFollow, onFail, onReady, topInset = 0, variant = 'ground', meLive, onCompass },
+  { ground, runners, meId, satellite, active = true, followId, followKey, onStopFollow, onFail, onReady, topInset = 0, variant = 'ground', meLive, onCompass, route, onOffline },
   ref,
 ) {
   const web = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
   const [loaded, setLoaded] = useState(false);       // the page said hello: it can take messages
   const [ready, setReady] = useState(false);         // first 3D frame drawn
-  const [mode, setMode] = useState<CameraMode>(variant === 'run' ? 'nav' : 'orbit');
+  const [mode, setMode] = useState<CameraMode>(variant === 'run' ? 'nav' : 'top');
   const [labels, setLabels] = useState(true);
   const hasPhoto = !!satellite?.available;
   const [photo, setPhoto] = useState(true);
@@ -78,7 +83,7 @@ export default forwardRef<MapHandle, Props>(function Ground3D(
     const mine = runners.find((r) => r.id === meId);
     const me = {
       ...(mine ?? { id: meId, run_id: '', name: 'You', lane: 1, status: 'on_track' as const, track_id: null, s: null, laps: 0, distance_m: 0, pace_s_per_km: null }),
-      x: meLive.x, y: meLive.y, speed_ms: meLive.speed_ms, cadence_spm: meLive.cadence_spm,
+      x: meLive.x, y: meLive.y, speed_ms: meLive.speed_ms, cadence_spm: meLive.cadence_spm, kind: meLive.kind,
       laps: meLive.laps ?? mine?.laps ?? 0, distance_m: meLive.distance_m ?? mine?.distance_m ?? 0,
     };
     return [...runners.filter((r) => r.id !== meId), me];
@@ -137,7 +142,14 @@ export default forwardRef<MapHandle, Props>(function Ground3D(
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, size: Math.max(maxX - minX, maxY - minY, 6) };
   };
+  useEffect(() => {
+    if (loaded && route) send({ type: 'route', pts: route });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route, loaded]);
   useImperativeHandle(ref, () => ({
+    flyTo: (lat, lng, zoom) => send({ type: 'flyto', lat, lng, zoom }),
+    pin: (pin) => send({ type: 'pin', pin }),
+    basemap: (mode) => send({ type: 'basemap', mode }),
     zoomBy: (f) => send({ type: 'zoom', factor: f }),
     locate: (x, y) => send({ type: 'focus', x, y, size: 25 }),
     north: () => send({ type: 'north' }),
@@ -153,6 +165,7 @@ export default forwardRef<MapHandle, Props>(function Ground3D(
     else if (m.type === 'ready') { info.current.gl = m.gl ?? info.current.gl; setReady(true); onReady?.(info.current.gl); }
     else if (m.type === 'camera') setMode(m.mode);
     else if (m.type === 'compass') onCompass?.(m.deg);
+    else if (m.type === 'offline') onOffline?.();
     else if (m.type === 'error') fail({ reason: m.reason ?? 'script', message: String(m.message ?? ''), step: m.step });
   };
 
@@ -184,7 +197,7 @@ export default forwardRef<MapHandle, Props>(function Ground3D(
       {!ready && (
         <View style={styles.loading} pointerEvents="none">
           <ActivityIndicator color={colors.white} />
-          <Text style={styles.loadingText}>Building the 3D ground…</Text>
+          <Text style={styles.loadingText}>Loading the map…</Text>
         </View>
       )}
 
@@ -197,10 +210,10 @@ export default forwardRef<MapHandle, Props>(function Ground3D(
           items={variant === 'run' ? [
             { key: 'nav', label: 'Nav', icon: 'navigate' },
             { key: 'orbit', label: '3D', icon: 'cube-outline' },
-            { key: 'top', label: 'Top', icon: 'grid-outline' },
+            { key: 'top', label: 'Map', icon: 'map-outline' },
           ] : [
+            { key: 'top', label: 'Map', icon: 'map-outline' },
             { key: 'orbit', label: '3D', icon: 'cube-outline' },
-            { key: 'top', label: 'Top', icon: 'grid-outline' },
             { key: 'follow', label: watchId && watchId !== meId ? (watched?.name.split(' ')[0] ?? 'Them') : 'Me', icon: 'navigate', disabled: !targetOnGround },
             { key: 'nav', label: 'Nav', icon: 'navigate-circle-outline', disabled: !targetOnGround },
           ]}
@@ -208,7 +221,7 @@ export default forwardRef<MapHandle, Props>(function Ground3D(
       </View>
       <View style={[styles.side, { top: topInset }]} pointerEvents="box-none">
         <IconButton icon={labels ? 'pricetags' : 'pricetags-outline'} label={labels ? 'Hide place names' : 'Show place names'} onPress={() => setLabels((v) => !v)} />
-        {hasPhoto && <IconButton icon={photo ? 'earth' : 'earth-outline'} label="Satellite photo" active={photo} onPress={() => setPhoto((v) => !v)} />}
+        {hasPhoto && <IconButton icon={photo ? 'earth' : 'earth-outline'} label="Ground photo" active={photo} onPress={() => setPhoto((v) => !v)} />}
         {variant === 'run' && (
           <>
             <IconButton icon="add" label="Zoom in" onPress={() => send({ type: 'zoom', factor: 1.5 })} testID="run-zoom-in" />
@@ -236,7 +249,7 @@ export default forwardRef<MapHandle, Props>(function Ground3D(
 });
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: '#cfe8f5', overflow: 'hidden' },
+  wrap: { flex: 1, backgroundColor: '#e3ecd9', overflow: 'hidden' },
   web: { flex: 1, backgroundColor: 'transparent' },
   loading: { position: 'absolute', top: '45%', alignSelf: 'center', flexDirection: 'row', gap: 10, alignItems: 'center',
     backgroundColor: 'rgba(19,35,63,0.85)', paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.pill },

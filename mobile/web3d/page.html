@@ -3,11 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>/*MAPLIBRE_CSS*/</style>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: linear-gradient(180deg, #8fc9ea 0%, #cfe8f5 55%, #e9f4f9 100%);
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none;
     font-family: -apple-system, Roboto, "Segoe UI", sans-serif; }
-  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .maplibregl-ctrl-attrib { font-size: 10px; }
+  .pin { position: relative; width: 0; height: 0; }
+  .pin::before { content: ""; position: absolute; left: -11px; top: -30px; width: 22px; height: 22px; background: #ff5b2e; border: 3px solid #fff;
+    border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+  .pin span { position: absolute; left: 0; top: -58px; transform: translateX(-50%); white-space: nowrap; font: 700 12px -apple-system, Roboto, sans-serif;
+    color: #13233f; background: #fff; padding: 3px 9px; border-radius: 999px; box-shadow: 0 1px 5px rgba(0,0,0,0.3); max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
   #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
   #tags > div { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; }
   .place b { font-weight: 700; }
@@ -24,7 +31,7 @@
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<div id="map"></div>
 <div id="tags"></div>
 <script>/*BUNDLE*/</script>
 </body>

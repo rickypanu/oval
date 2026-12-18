@@ -10,12 +10,16 @@ const SKIN = 0xc98e66;
 const SHORTS = 0x1c2c4a;
 const SHOE = 0xf2f2f2;
 
+export type Kind = 'run' | 'walk' | 'cycle';
+
 export type Figure = {
   root: THREE.Group;
   pelvis: THREE.Group;
   torso: THREE.Group;
   hipL: THREE.Group; hipR: THREE.Group; kneeL: THREE.Group; kneeR: THREE.Group;
   shL: THREE.Group; shR: THREE.Group; elL: THREE.Group; elR: THREE.Group;
+  kind: Kind;
+  wheels: THREE.Mesh[];
   phase: number;
   speed: number;        // smoothed, m/s
   heading: number;      // radians, three.js y rotation (0 = facing +z)
@@ -39,7 +43,7 @@ function limb(geometry: THREE.BufferGeometry, mat: THREE.Material, length: numbe
   return m;
 }
 
-export function buildFigure(shirt: THREE.ColorRepresentation, me: boolean): Figure {
+export function buildFigure(shirt: THREE.ColorRepresentation, me: boolean, kind: Kind = 'run'): Figure {
   const shirtMat = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.55 });
   const skinMat = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.7 });
   const shortsMat = new THREE.MeshStandardMaterial({ color: SHORTS, roughness: 0.8 });
@@ -87,6 +91,40 @@ export function buildFigure(shirt: THREE.ColorRepresentation, me: boolean): Figu
   };
   const L = arm(-1), R = arm(1), LL = leg(-1), RL = leg(1);
 
+  const wheels: THREE.Mesh[] = [];
+  if (kind === 'cycle') {                       // a bicycle under the rider, who sits on the saddle and pedals
+    const bike = new THREE.Group();
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.5, metalness: 0.3 });
+    const tyreMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+    const bar = (a: [number, number, number], b: [number, number, number], r = 0.018) => {
+      const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, va.distanceTo(vb), 6), frameMat);
+      m.position.copy(va).add(vb).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
+      bike.add(m);
+    };
+    for (const z of [0.55, -0.55]) {
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 8, 24), tyreMat);
+      wheel.rotation.y = Math.PI / 2;
+      wheel.position.set(0, 0.34, z);
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.66, 0.012), frameMat);
+      wheel.add(spoke);
+      const spoke2 = spoke.clone(); spoke2.rotation.z = Math.PI / 2;
+      wheel.add(spoke2);
+      bike.add(wheel);
+      wheels.push(wheel);
+    }
+    bar([0, 0.34, -0.55], [0, 0.62, -0.1]);       // seat stay
+    bar([0, 0.62, -0.1], [0, 0.8, -0.18]);        // seat post
+    bar([0, 0.62, -0.1], [0, 0.82, 0.4]);         // top tube
+    bar([0, 0.82, 0.4], [0, 0.34, 0.55]);         // fork
+    bar([0, 0.34, -0.55], [0, 0.3, -0.05]);       // chain stay
+    bar([0, 0.3, -0.05], [0, 0.62, -0.1]);
+    bar([-0.2, 0.9, 0.4], [0.2, 0.9, 0.4]);       // handlebar
+    root.add(bike);
+    pelvis.position.set(0, 0.92, -0.18);
+  }
+
   if (me) {                                     // a ring on the ground under "you"
     const ring = new THREE.Mesh(geo.ring, new THREE.MeshBasicMaterial({ color: 0xff5b2e, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2;
@@ -95,7 +133,7 @@ export function buildFigure(shirt: THREE.ColorRepresentation, me: boolean): Figu
   }
   return {
     root, pelvis, torso, hipL: LL.hip, hipR: RL.hip, kneeL: LL.knee, kneeR: RL.knee, shL: L.sh, shR: R.sh, elL: L.el, elR: R.el,
-    phase: Math.random() * Math.PI * 2, speed: 0, heading: 0, hasHeading: false,
+    kind, wheels, phase: Math.random() * Math.PI * 2, speed: 0, heading: 0, hasHeading: false,
   };
 }
 
@@ -110,6 +148,20 @@ export function stepRate(speed: number, cadence?: number | null): number {
 export function animateFigure(f: Figure, dt: number, speed: number, cadence?: number | null) {
   f.speed += (speed - f.speed) * Math.min(1, dt * 3);
   const v = f.speed;
+  if (f.kind === 'cycle') {                                    // pedal: about one turn per 2 m/s, wheels turn with the speed
+    const rev = cadence && cadence > 20 ? cadence / 60 : Math.min(2, v / 2.2);
+    f.phase = (f.phase + dt * 2 * Math.PI * rev) % (Math.PI * 2);
+    const p = f.phase, on = Math.min(1, v / 0.5);
+    f.hipL.rotation.x = -1.05 + 0.5 * on * Math.sin(p);
+    f.hipR.rotation.x = -1.05 + 0.5 * on * Math.sin(p + Math.PI);
+    f.kneeL.rotation.x = 1.25 - 0.55 * on * Math.sin(p);
+    f.kneeR.rotation.x = 1.25 - 0.55 * on * Math.sin(p + Math.PI);
+    f.shL.rotation.x = f.shR.rotation.x = -1.15;
+    f.elL.rotation.x = f.elR.rotation.x = -0.25;
+    f.torso.rotation.x = 0.55;
+    for (const w of f.wheels) w.rotation.x -= (v * dt) / 0.34;
+    return;
+  }
   const spm = stepRate(v, cadence);
   f.phase = (f.phase + dt * 2 * Math.PI * (spm / 120)) % (Math.PI * 2);     // one cycle = two steps
   const move = Math.min(1, v / 0.6);            // 0 standing ... 1 moving

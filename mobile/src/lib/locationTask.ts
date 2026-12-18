@@ -12,8 +12,9 @@ import * as TaskManager from 'expo-task-manager';
 
 import { ACTIVE_RUN_KEY, api, type GpsPoint } from './api';
 import { FLUSH_EVERY_MS, RUN_TASK } from './config';
+import { readBattery } from './battery';
 import { motionSample, type MotionSample } from './motion';
-import { useRun } from './store';
+import { useAuth, useRun } from './store';
 
 const MAX_BUFFER = 600; // ~10 minutes offline at 1 Hz
 let buffer: GpsPoint[] = [];
@@ -33,7 +34,9 @@ export async function flushPoints(force = false): Promise<void> {
   const batch = buffer.slice(0, 120);
   const motion = motionBuffer.slice(0, 120);
   try {
-    const snap = await api.sendPoints(runId, batch, motion);
+    // battery % goes up only if you turned on "Show my battery" (the server checks again)
+    const power = useAuth.getState().user?.privacy.show_battery ? await readBattery() : null;
+    const snap = await api.sendPoints(runId, batch, motion, power);
     buffer = buffer.slice(batch.length);
     motionBuffer = motionBuffer.slice(motion.length);
     lastFlush = Date.now();
